@@ -1,0 +1,3519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>鹈鹕骑自行车 · 九关闯关版</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --card-border: rgba(255, 255, 255, 0.72);
+      --primary: #ff7b3b;
+      --primary-hover: #f26422;
+      --secondary: #22b8cf;
+      --accent: #ffd43b;
+      --text-main: #1e293b;
+      --text-muted: #475569;
+      --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.24);
+      --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87ceeb;
+      font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    #game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      white-space: nowrap;
+    }
+
+    .hud-pill .label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .hud-pill .val {
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+    }
+
+    .hud-pill.coins .val { color: #d97706; }
+    .hud-pill.speed .val { color: #0284c7; }
+    .hud-pill.level-badge {
+      background: linear-gradient(135deg, #fff7ed, #ffedd5);
+      border-color: #fdba74;
+      color: #9a3412;
+    }
+
+    .hud-hearts {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 15px;
+    }
+
+    .heart-lost {
+      opacity: 0.25;
+      filter: grayscale(1);
+    }
+
+    /* Level Progress Strip */
+    #level-progress-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      max-width: 780px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    #level-progress-wrap.hidden {
+      display: none;
+    }
+
+    .lp-bar-box {
+      flex: 1 1 160px;
+      min-width: 130px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lp-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .lp-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #4ade80, #facc15);
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    .lp-tasks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .lp-task {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lp-task.done {
+      background: rgba(34, 197, 94, 0.85);
+      color: #ffffff;
+    }
+
+    .lp-task.warn {
+      background: rgba(239, 68, 68, 0.85);
+      color: #ffffff;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 17px;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { background: #ffffff; transform: translateY(-1px); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    /* Power-up bar */
+    #powerup-bar {
+      position: absolute;
+      top: 108px;
+      left: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .powerup-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .powerup-progress {
+      width: 44px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+
+    .powerup-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    /* Toast Banner */
+    #banner-toast {
+      position: absolute;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 2px solid #ffd43b;
+      color: var(--text-main);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      box-shadow: var(--shadow-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 16;
+      white-space: nowrap;
+    }
+
+    #banner-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Overlays & Cards */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      z-index: 20;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 26px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card.wide {
+      max-width: 820px;
+      text-align: left;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.93) translateY(12px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff3bf;
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.15;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .record-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: rgba(241, 245, 249, 0.92);
+      border-radius: 16px;
+      padding: 10px;
+      margin-bottom: 14px;
+    }
+
+    .record-item .r-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .record-item .r-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 15px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #ff8c42, #ff5e3a);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(255, 94, 58, 0.34);
+    }
+
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(255, 94, 58, 0.42); }
+
+    .btn-success {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #ffffff;
+      box-shadow: 0 8px 18px rgba(34, 197, 94, 0.3);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .btn-secondary:hover { background: #cbd5e1; }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-danger:hover { background: #fecaca; }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      text-align: left;
+      margin-top: 14px;
+      background: rgba(248, 250, 252, 0.88);
+      border-radius: 15px;
+      padding: 11px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ctrl-item { display: flex; align-items: center; gap: 6px; }
+
+    .kbd {
+      display: inline-block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    /* Level Map Styles */
+    .map-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .map-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-chip {
+      background: #f1f5f9;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .stat-chip.star { background: #fef3c7; color: #b45309; }
+
+    .diff-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .diff-tab {
+      border: 2px solid transparent;
+      border-radius: 16px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.14s ease, border-color 0.15s ease;
+    }
+
+    .diff-tab.easy { background: linear-gradient(135deg, #dcfce7, #bbf7d0); color: #14532d; }
+    .diff-tab.medium { background: linear-gradient(135deg, #dbeafe, #bfdbfe); color: #1e3a8a; }
+    .diff-tab.hard { background: linear-gradient(135deg, #f3e8ff, #e9d5ff); color: #581c87; }
+
+    .diff-tab.active {
+      border-color: #0f172a;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .diff-tab.locked {
+      opacity: 0.65;
+      filter: saturate(0.5);
+    }
+
+    .diff-tab .dt-title { font-size: 14px; font-weight: 900; display: flex; justify-content: space-between; }
+    .diff-tab .dt-sub { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+
+    /* Cartoon Route Map Area */
+    .zone-map {
+      position: relative;
+      border-radius: 20px;
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .zone-map.easy { background: linear-gradient(135deg, #ecfdf5 0%, #bbf7d0 100%); border: 2px solid #86efac; }
+    .zone-map.medium { background: linear-gradient(135deg, #eff6ff 0%, #bae6fd 100%); border: 2px solid #7dd3fc; }
+    .zone-map.hard { background: linear-gradient(135deg, #faf5ff 0%, #e9d5ff 100%); border: 2px solid #d8b4fe; }
+
+    .route-nodes {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      z-index: 2;
+    }
+
+    .route-line {
+      position: absolute;
+      top: 50%;
+      left: 14%;
+      right: 14%;
+      height: 6px;
+      border-top: 5px dashed rgba(15, 23, 42, 0.22);
+      transform: translateY(-50%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .level-node {
+      position: relative;
+      background: rgba(255, 255, 255, 0.94);
+      border: 2.5px solid rgba(15, 23, 42, 0.12);
+      border-radius: 18px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .level-node:hover:not(.locked) {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.14);
+    }
+
+    .level-node.current {
+      border-color: #ff7b3b;
+      box-shadow: 0 0 0 4px rgba(255, 123, 59, 0.22);
+      animation: pulseNode 2s infinite;
+    }
+
+    @keyframes pulseNode {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(255, 123, 59, 0.22); }
+      50% { box-shadow: 0 0 0 7px rgba(255, 123, 59, 0.35); }
+    }
+
+    .level-node.locked {
+      background: rgba(241, 245, 249, 0.82);
+      cursor: not-allowed;
+      opacity: 0.72;
+    }
+
+    .ln-num {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .ln-name { font-size: 15px; font-weight: 900; color: #0f172a; margin-bottom: 4px; }
+    .ln-desc { font-size: 11.5px; color: #475569; min-height: 30px; margin-bottom: 6px; }
+    .ln-stars { font-size: 18px; letter-spacing: 3px; margin-bottom: 4px; }
+    .star-on { color: #f59e0b; }
+    .star-off { color: #cbd5e1; }
+    .ln-meta { font-size: 11px; color: #64748b; font-weight: 600; }
+
+    /* Rewards & Milestones strip */
+    .milestone-box {
+      background: rgba(248, 250, 252, 0.92);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .badge-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ach-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #64748b;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .ach-badge.unlocked {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+
+    /* Star Rating Big Display */
+    .big-stars {
+      font-size: 38px;
+      letter-spacing: 8px;
+      margin: 6px 0 10px;
+    }
+
+    .reward-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 10px 0;
+    }
+
+    .reward-pill {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .new-record-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, #ffd43b, #ff922b);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .new-record-banner.hidden { display: none; }
+
+    /* Settings */
+    .settings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(241, 245, 249, 0.88);
+      padding: 9px 13px;
+      border-radius: 13px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .swatch-row { display: flex; gap: 7px; flex-wrap: wrap; }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch.active { border-color: #0f172a; transform: scale(1.16); }
+    .swatch.locked-swatch { opacity: 0.32; cursor: not-allowed; }
+
+    .toggle-btn {
+      padding: 5px 13px;
+      border-radius: 999px;
+      border: none;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      background: #cbd5e1;
+      color: #334155;
+    }
+
+    .toggle-btn.on { background: #22c55e; color: #ffffff; }
+
+    /* Touch Controls */
+    #touch-controls {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+      transition: opacity 0.2s ease;
+    }
+
+    #touch-controls.hidden { opacity: 0; pointer-events: none; }
+    .touch-cluster { display: flex; gap: 10px; pointer-events: auto; }
+
+    .touch-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.88);
+      background: rgba(15, 23, 42, 0.44);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+      touch-action: manipulation;
+    }
+
+    .touch-btn.jump {
+      width: 74px;
+      height: 74px;
+      background: rgba(255, 123, 59, 0.84);
+      font-size: 13px;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(255, 123, 59, 0.96);
+    }
+
+    @media (max-width: 700px) {
+      .route-nodes { grid-template-columns: 1fr; }
+      .route-line { display: none; }
+      .diff-tabs { grid-template-columns: 1fr; }
+      .controls-grid { grid-template-columns: 1fr; }
+      .hud-pill { padding: 4px 8px; font-size: 12px; }
+      .card { padding: 16px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="鹈鹕骑自行车游戏画布"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top-row">
+        <div class="hud-group">
+          <div id="hud-level-pill" class="hud-pill level-badge">🏁 第 1 关 · 阳光乡间</div>
+          <div class="hud-pill">
+            <span class="label">生命</span>
+            <span id="hud-hearts" class="hud-hearts">❤️❤️❤️</span>
+          </div>
+          <div class="hud-pill">
+            <span class="label">距离</span>
+            <span id="hud-distance" class="val">0m</span>
+          </div>
+          <div class="hud-pill">
+            <span class="label">得分</span>
+            <span id="hud-score" class="val">0</span>
+          </div>
+          <div class="hud-pill coins">
+            <span>🪙</span>
+            <span id="hud-coins" class="val">0</span>
+          </div>
+          <div class="hud-pill speed">
+            <span>⚡</span>
+            <span id="hud-speed" class="val">24 km/h</span>
+          </div>
+          <div class="hud-pill">
+            <span id="hud-biome" class="val">🌻 阳光乡间</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <button id="btn-hud-sound" class="icon-btn" title="音效开关" aria-label="音效开关">🔊</button>
+          <button id="btn-hud-pause" class="icon-btn" title="暂停游戏 (P)" aria-label="暂停游戏">⏸️</button>
+        </div>
+      </div>
+
+      <!-- Level Mode Objective Progress Bar -->
+      <div id="level-progress-wrap" class="hidden">
+        <div class="lp-bar-box">
+          <span id="lp-pct">0%</span>
+          <div class="lp-track"><div id="lp-fill" class="lp-fill"></div></div>
+        </div>
+        <div class="lp-tasks">
+          <span id="lp-task-dist" class="lp-task">🏁 0/350m</span>
+          <span id="lp-task-coins" class="lp-task">🪙 0/15</span>
+          <span id="lp-task-hits" class="lp-task">💥 碰撞 0/3</span>
+          <span id="lp-task-special" class="lp-task">🪽 跃过 0/4</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="powerup-bar"></div>
+    <div id="banner-toast">🌻 进入新场景：阳光乡间</div>
+
+    <!-- Touch Controls -->
+    <div id="touch-controls" class="hidden">
+      <div class="touch-cluster">
+        <button id="touch-brake" class="touch-btn" aria-label="减速"><span>🐢</span><span>减速</span></button>
+        <button id="touch-accel" class="touch-btn" aria-label="加速"><span>🚀</span><span>加速</span></button>
+      </div>
+      <div class="touch-cluster">
+        <button id="touch-jump" class="touch-btn jump" aria-label="跳跃"><span>🪽</span><span>跳跃</span></button>
+      </div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="card">
+        <div class="title-badge">🏆 九关闯关升级版 · 3大难度 × 27星挑战</div>
+        <h1 class="game-title">鹈鹕骑自行车</h1>
+        <p class="game-subtitle">Pelican Cycling · 从阳光乡间一路骑向鹈鹕冠军赛！</p>
+
+        <div class="record-strip">
+          <div class="record-item">
+            <div class="r-label">闯关星数</div>
+            <div id="start-total-stars" class="r-val">⭐ 0/27</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">最高得分</div>
+            <div id="start-best-score" class="r-val">0</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">最远距离 / 金币</div>
+            <div class="r-val"><span id="start-best-dist">0m</span> · <span id="start-total-coins">0</span></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-open-map" class="btn btn-primary">🗺️ 九关闯关地图</button>
+          <button id="btn-continue-level" class="btn btn-success">▶️ 继续第 1 关</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-start" class="btn btn-secondary">♾️ 无尽骑行模式</button>
+          <button id="btn-open-settings" class="btn btn-secondary">🎨 装扮与设置</button>
+          <button id="btn-start-sound" class="btn btn-secondary">🔊 音效: 开</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="ctrl-item"><span class="kbd">Space</span> 跳跃（支持二段跳）</div>
+          <div class="ctrl-item"><span class="kbd">↑ / ↓</span> 加速 / 减速刹车</div>
+          <div class="ctrl-item"><span class="kbd">← / →</span> 调整骑行位置与姿态</div>
+          <div class="ctrl-item"><span class="kbd">P</span> / <span class="kbd">R</span> 暂停 / 重新开始</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Map Overlay -->
+    <div id="map-overlay" class="overlay hidden">
+      <div class="card wide">
+        <div class="map-header">
+          <div>
+            <div class="title-badge" style="margin-bottom:4px;">🗺️ 九关冒险路线图</div>
+            <h2 class="game-title" style="font-size:24px;margin-bottom:0;">选择难度与关卡</h2>
+          </div>
+          <div class="map-stats">
+            <span id="map-stars-chip" class="stat-chip star">⭐ 0 / 27</span>
+            <span id="map-coins-chip" class="stat-chip">🪙 0</span>
+            <button id="btn-map-back" class="btn btn-secondary" style="padding:7px 14px;font-size:13px;">🏠 返回主页</button>
+          </div>
+        </div>
+
+        <!-- Difficulty Selector -->
+        <div id="diff-tabs" class="diff-tabs">
+          <button class="diff-tab easy active" data-diff="easy">
+            <div class="dt-title"><span>🌿 简单模式</span><span id="diff-easy-status">0/9 ★</span></div>
+            <div class="dt-sub">新手骑行 · 绿色乡间区域 (1-3关)</div>
+          </button>
+          <button class="diff-tab medium" data-diff="medium">
+            <div class="dt-title"><span>🌊 中级模式</span><span id="diff-medium-status">🔒 未解锁</span></div>
+            <div class="dt-sub">进阶骑行 · 蓝色山海区域 (4-6关)</div>
+          </button>
+          <button class="diff-tab hard" data-diff="hard">
+            <div class="dt-title"><span>⚡ 困难模式</span><span id="diff-hard-status">🔒 未解锁</span></div>
+            <div class="dt-sub">极限骑行 · 紫色极限区域 (7-9关)</div>
+          </button>
+        </div>
+
+        <!-- Cartoon Zone Map -->
+        <div id="zone-map" class="zone-map easy">
+          <div class="route-line"></div>
+          <div id="route-nodes" class="route-nodes"></div>
+        </div>
+
+        <!-- Achievements & Star Milestones -->
+        <div class="milestone-box">
+          <div>
+            <strong>🏅 成就与星级奖励：</strong>
+            <span id="milestone-hint" style="color:#475569;">累计 6★ 解锁极光绿单车 · 12★ 解锁冠军皇冠头盔 · 20★ 解锁鎏金冠军车！</span>
+          </div>
+          <div id="badge-list" class="badge-list"></div>
+        </div>
+
+        <div class="btn-row" style="justify-content:space-between;margin-top:12px;">
+          <button id="btn-map-reset" class="btn btn-danger" style="padding:8px 14px;font-size:12.5px;">🗑️ 重置闯关进度</button>
+          <button id="btn-map-quick-play" class="btn btn-primary" style="padding:9px 20px;">🚲 挑战当前关卡</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="level-complete-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="title-badge" style="background:#dcfce7;color:#15803d;">🎉 关卡挑战成功！</div>
+        <h2 id="lc-title" class="game-title" style="font-size:28px;">第 1 关 · 阳光乡间</h2>
+        <div id="lc-stars" class="big-stars">★★★</div>
+        <p id="lc-subtitle" class="game-subtitle">完美骑行！鹈鹕高举翅膀庆祝胜利！</p>
+
+        <div class="record-strip">
+          <div class="record-item">
+            <div class="r-label">本关得分</div>
+            <div id="lc-score" class="r-val">0</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">收集金币</div>
+            <div id="lc-coins" class="r-val">0</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">碰撞 / 跃过</div>
+            <div id="lc-hits-jumps" class="r-val">0 / 0</div>
+          </div>
+        </div>
+
+        <div id="lc-rewards" class="reward-pill-row"></div>
+
+        <div class="btn-row">
+          <button id="btn-lc-next" class="btn btn-primary">➡️ 下一关</button>
+          <button id="btn-lc-replay" class="btn btn-secondary">🔄 再刷三星</button>
+          <button id="btn-lc-map" class="btn btn-secondary">🗺️ 返回关卡地图</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="title-badge">⏸️ 稍作休息</div>
+        <h2 class="game-title" style="font-size: 28px;">游戏已暂停</h2>
+        <p class="game-subtitle">鹈鹕正在路边喝一口水，随时准备继续出发！</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn btn-primary">▶️ 继续骑行</button>
+          <button id="btn-pause-restart" class="btn btn-secondary">🔄 重新开始</button>
+          <button id="btn-pause-map" class="btn btn-secondary">🗺️ 关卡地图</button>
+          <button id="btn-pause-settings" class="btn btn-secondary">⚙️ 设置</button>
+          <button id="btn-pause-home" class="btn btn-secondary">🏠 返回主页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="title-badge">🎨 个性化装扮与设置</div>
+        <h2 class="game-title" style="font-size: 25px;">鹈鹕装扮与音效</h2>
+        <div class="settings-list">
+          <div class="setting-row">
+            <span>🔊 游戏音效 (SFX)</span>
+            <button id="toggle-sfx" class="toggle-btn on">已开启</button>
+          </div>
+          <div class="setting-row">
+            <span>🎵 轻快背景音乐 (BGM)</span>
+            <button id="toggle-bgm" class="toggle-btn on">已开启</button>
+          </div>
+          <div class="setting-row">
+            <span>🕶️ 酷炫骑行墨镜</span>
+            <button id="toggle-glasses" class="toggle-btn on">佩戴中</button>
+          </div>
+          <div class="setting-row">
+            <span>🪖 头盔配色（星级解锁金色皇冠）</span>
+            <div class="swatch-row" id="helmet-swatches">
+              <button class="swatch active" data-color="#ff6b6b" style="background:#ff6b6b" title="珊瑚红"></button>
+              <button class="swatch" data-color="#339af0" style="background:#339af0" title="天空蓝"></button>
+              <button class="swatch" data-color="#51cf66" style="background:#51cf66" title="薄荷绿"></button>
+              <button class="swatch" data-color="#fcc419" style="background:#fcc419" title="向日葵黄"></button>
+              <button class="swatch" data-color="#f59e0b" data-unlock-stars="12" style="background:linear-gradient(135deg,#fde047,#f59e0b)" title="冠军皇冠金 (12★解锁)"></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>🧣 飘逸围巾配色</span>
+            <div class="swatch-row" id="scarf-swatches">
+              <button class="swatch active" data-color="#ff922b" style="background:#ff922b" title="活力橙"></button>
+              <button class="swatch" data-color="#f06595" style="background:#f06595" title="樱花粉"></button>
+              <button class="swatch" data-color="#20c997" style="background:#20c997" title="海盐青"></button>
+              <button class="swatch" data-color="#845ef7" style="background:#845ef7" title="薰衣草紫"></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>🚲 自行车涂装（闯关解锁）</span>
+            <div class="swatch-row" id="bike-swatches">
+              <button class="swatch active" data-color="#0ea5e9" style="background:#0ea5e9" title="经典海蓝"></button>
+              <button class="swatch" data-color="#10b981" data-unlock-stars="6" style="background:#10b981" title="极光翠绿 (6★解锁)"></button>
+              <button class="swatch" data-color="#a855f7" data-unlock-stars="15" style="background:#a855f7" title="皇家紫晶 (15★解锁)"></button>
+              <button class="swatch" data-color="#eab308" data-unlock-stars="20" style="background:linear-gradient(135deg,#fef08a,#ca8a04)" title="冠军鎏金 (20★解锁)"></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>📱 显示触屏按键</span>
+            <button id="toggle-touch" class="toggle-btn on">显示中</button>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-settings-reset" class="btn btn-danger">🗑️ 重置进度</button>
+          <button id="btn-close-settings" class="btn btn-primary">✅ 保存并返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reset Confirmation Modal (Two-step safe confirmation) -->
+    <div id="reset-confirm-overlay" class="overlay hidden">
+      <div class="card" style="max-width:420px;">
+        <div class="title-badge" style="background:#fee2e2;color:#b91c1c;">⚠️ 二次确认</div>
+        <h2 class="game-title" style="font-size:24px;">确定重置全部进度？</h2>
+        <p class="game-subtitle">此操作将清空已解锁关卡、27星记录、最高分、累计金币与已解锁皮肤，无法撤销。</p>
+        <div class="btn-row">
+          <button id="btn-reset-cancel" class="btn btn-secondary">取消</button>
+          <button id="btn-reset-confirm" class="btn btn-danger">确认清空并重置</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Challenge Failed Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="card">
+        <div id="new-record-badge" class="new-record-banner hidden">🏆 刷新最高纪录！</div>
+        <h2 id="go-heading" class="game-title" style="font-size: 28px;">骑行结束！</h2>
+        <p id="gameover-summary" class="game-subtitle">鹈鹕完成了一段超棒的旅程！</p>
+
+        <div class="record-strip">
+          <div class="record-item">
+            <div class="r-label">本局得分</div>
+            <div id="go-score" class="r-val">0</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">骑行距离</div>
+            <div id="go-dist" class="r-val">0m</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">收集金币</div>
+            <div id="go-coins" class="r-val">0</div>
+          </div>
+        </div>
+
+        <div class="record-strip" style="background: rgba(255, 243, 191, 0.55);">
+          <div class="record-item">
+            <div class="r-label">历史最高分</div>
+            <div id="go-best-score" class="r-val">0</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">最远纪录</div>
+            <div id="go-best-dist" class="r-val">0m</div>
+          </div>
+          <div class="record-item">
+            <div class="r-label">抵达场景</div>
+            <div id="go-biome" class="r-val" style="font-size:13.5px;">阳光乡间</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-restart" class="btn btn-primary">🚲 重新挑战 (R)</button>
+          <button id="btn-go-map" class="btn btn-secondary">🗺️ 关卡地图</button>
+          <button id="btn-go-home" class="btn btn-secondary">🏠 返回主页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================
+       * 1. Unified Level Configuration System (levelConfig)
+       * ========================================================= */
+      const DIFFICULTY_META = {
+        easy: { id: 'easy', name: '简单模式', title: '新手骑行', zone: '绿色乡间区域', levelIds: [1, 2, 3] },
+        medium: { id: 'medium', name: '中级模式', title: '进阶骑行', zone: '蓝色山海区域', levelIds: [4, 5, 6] },
+        hard: { id: 'hard', name: '困难模式', title: '极限骑行', zone: '紫色极限区域', levelIds: [7, 8, 9] }
+      };
+
+      const LEVEL_CONFIGS = [
+        // --- EASY ---
+        {
+          id: 1, difficulty: 'easy', name: '阳光乡间',
+          desc: '熟悉基本操作，躲避少量石头',
+          theme: 'countryside', bgmTempo: 285,
+          initialSpeed: 245, maxSpeed: 305, acceleration: 14,
+          obstacleInterval: 480, obstacleDensity: 0.65,
+          obstacleCombos: ['single_rock', 'rock_with_coin_arc'],
+          obstacleMoveSpeed: 0,
+          coinProb: 0.86, powerupProb: 0.72,
+          targetDistance: 350, targetCoins: 15, maxCollisions: 3,
+          specialTask: { type: 'jump_over', target: 4, label: '跳跃越过 4 个障碍' },
+          slopeAmp: 0, jumpGrace: 1.15, rewardCoins: 30
+        },
+        {
+          id: 2, difficulty: 'easy', name: '森林小径',
+          desc: '增加木箱、水坑和连续障碍',
+          theme: 'forest', bgmTempo: 272,
+          initialSpeed: 265, maxSpeed: 335, acceleration: 16,
+          obstacleInterval: 430, obstacleDensity: 0.78,
+          obstacleCombos: ['single_crate', 'single_puddle', 'rock_crate_pair'],
+          obstacleMoveSpeed: 25,
+          coinProb: 0.84, powerupProb: 0.68,
+          targetDistance: 450, targetCoins: 20, maxCollisions: 3,
+          specialTask: { type: 'jump_over', target: 6, label: '跳跃越过 6 个障碍' },
+          slopeAmp: 8, jumpGrace: 1.12, rewardCoins: 40
+        },
+        {
+          id: 3, difficulty: 'easy', name: '金币大道',
+          desc: '在躲避障碍的同时收集大量金币',
+          theme: 'countryside', bgmTempo: 260,
+          initialSpeed: 280, maxSpeed: 355, acceleration: 18,
+          obstacleInterval: 405, obstacleDensity: 0.82,
+          obstacleCombos: ['rock_with_coin_arc', 'crate_coin_high', 'puddle_coin_line'],
+          obstacleMoveSpeed: 35,
+          coinProb: 0.96, powerupProb: 0.7,
+          targetDistance: 520, targetCoins: 30, maxCollisions: 2,
+          specialTask: { type: 'jump_over', target: 7, label: '跳跃越过 7 个障碍' },
+          slopeAmp: 10, jumpGrace: 1.1, rewardCoins: 55
+        },
+        // --- MEDIUM ---
+        {
+          id: 4, difficulty: 'medium', name: '山地挑战',
+          desc: '上下坡、连续石块和路障考验',
+          theme: 'mountain', bgmTempo: 242,
+          initialSpeed: 315, maxSpeed: 405, acceleration: 22,
+          obstacleInterval: 355, obstacleDensity: 0.95,
+          obstacleCombos: ['double_rock', 'barrier_rock_seq', 'single_crate'],
+          obstacleMoveSpeed: 45,
+          coinProb: 0.78, powerupProb: 0.54,
+          targetDistance: 620, targetCoins: 28, maxCollisions: 2,
+          specialTask: { type: 'jump_over', target: 10, label: '跳跃越过 10 个障碍' },
+          slopeAmp: 26, jumpGrace: 1.03, rewardCoins: 70
+        },
+        {
+          id: 5, difficulty: 'medium', name: '海滨疾行',
+          desc: '水坑、移动小动物和金币路线选择',
+          theme: 'beach', bgmTempo: 232,
+          initialSpeed: 335, maxSpeed: 430, acceleration: 24,
+          obstacleInterval: 335, obstacleDensity: 1.02,
+          obstacleCombos: ['puddle_animal_seq', 'high_low_coins', 'moving_animal'],
+          obstacleMoveSpeed: 85,
+          coinProb: 0.82, powerupProb: 0.5,
+          targetDistance: 720, targetCoins: 34, maxCollisions: 2,
+          specialTask: { type: 'jump_over', target: 12, label: '跳跃越过 12 个障碍' },
+          slopeAmp: 12, jumpGrace: 1.0, rewardCoins: 85
+        },
+        {
+          id: 6, difficulty: 'medium', name: '城市穿梭',
+          desc: '行人、自行车、木箱与组合障碍',
+          theme: 'city', bgmTempo: 222,
+          initialSpeed: 350, maxSpeed: 455, acceleration: 26,
+          obstacleInterval: 315, obstacleDensity: 1.08,
+          obstacleCombos: ['cyclist_warning', 'pedestrian_crate', 'crate_barrier_combo'],
+          obstacleMoveSpeed: 120,
+          coinProb: 0.78, powerupProb: 0.48,
+          targetDistance: 820, targetCoins: 38, maxCollisions: 2,
+          specialTask: { type: 'jump_over', target: 14, label: '跳跃越过 14 个障碍' },
+          slopeAmp: 6, jumpGrace: 1.0, rewardCoins: 100
+        },
+        // --- HARD ---
+        {
+          id: 7, difficulty: 'hard', name: '暴风山谷',
+          desc: '高速骑行、连续路障和复杂起伏地形',
+          theme: 'storm', bgmTempo: 204,
+          initialSpeed: 380, maxSpeed: 495, acceleration: 30,
+          obstacleInterval: 288, obstacleDensity: 1.18,
+          obstacleCombos: ['triple_rhythm_barriers', 'barrier_puddle_jump', 'double_rock'],
+          obstacleMoveSpeed: 105,
+          coinProb: 0.76, powerupProb: 0.38,
+          targetDistance: 920, targetCoins: 40, maxCollisions: 1,
+          specialTask: { type: 'jump_over', target: 16, label: '跳跃越过 16 个障碍' },
+          slopeAmp: 32, jumpGrace: 0.96, rewardCoins: 130
+        },
+        {
+          id: 8, difficulty: 'hard', name: '极限赛道',
+          desc: '移动障碍、密集水坑和精准连续跳跃',
+          theme: 'snow', bgmTempo: 194,
+          initialSpeed: 400, maxSpeed: 520, acceleration: 32,
+          obstacleInterval: 274, obstacleDensity: 1.25,
+          obstacleCombos: ['puddle_chain_jump', 'cyclist_warning', 'moving_animal_barrier'],
+          obstacleMoveSpeed: 150,
+          coinProb: 0.78, powerupProb: 0.36,
+          targetDistance: 1020, targetCoins: 45, maxCollisions: 1,
+          specialTask: { type: 'jump_over', target: 18, label: '跳跃越过 18 个障碍' },
+          slopeAmp: 20, jumpGrace: 0.94, rewardCoins: 160
+        },
+        {
+          id: 9, difficulty: 'hard', name: '鹈鹕冠军赛',
+          desc: '高速组合障碍、金币雨事件与终极挑战',
+          theme: 'championship', bgmTempo: 184,
+          initialSpeed: 420, maxSpeed: 555, acceleration: 35,
+          obstacleInterval: 262, obstacleDensity: 1.32,
+          obstacleCombos: ['championship_gauntlet', 'cyclist_crate_rhythm', 'puddle_barrier_jump', 'pedestrian_crate'],
+          obstacleMoveSpeed: 170,
+          coinProb: 0.84, powerupProb: 0.34,
+          targetDistance: 1150, targetCoins: 52, maxCollisions: 1,
+          specialTask: { type: 'jump_over', target: 22, label: '跳跃越过 22 个障碍' },
+          slopeAmp: 24, jumpGrace: 0.92, rewardCoins: 250
+        }
+      ];
+
+      const ACHIEVEMENTS = [
+        { id: 'first_clear', name: '🚲 初出茅庐', check: (p) => p.completedLevels.length >= 1 },
+        { id: 'easy_master', name: '🌿 乡间达人', check: (p) => [1,2,3].every(id => p.completedLevels.includes(id)) },
+        { id: 'medium_master', name: '🌊 山海征服者', check: (p) => [4,5,6].every(id => p.completedLevels.includes(id)) },
+        { id: 'champion', name: '🏆 鹈鹕总冠军', check: (p) => p.completedLevels.includes(9) },
+        { id: 'star_15', name: '⭐ 15星收集家', check: (p) => getTotalStars(p) >= 15 },
+        { id: 'star_27', name: '👑 27星满星传奇', check: (p) => getTotalStars(p) >= 27 }
+      ];
+
+      /* =========================================================
+       * 2. Progress & Settings Persistence (levelProgress)
+       * ========================================================= */
+      const STORAGE_KEY = 'pelican_cycling_save_v2';
+      const defaultSave = {
+        bestScore: 0,
+        bestDistance: 0,
+        totalCoins: 0,
+        sfx: true,
+        bgm: true,
+        sunglasses: true,
+        helmetColor: '#ff6b6b',
+        scarfColor: '#ff922b',
+        bikeColor: '#0ea5e9',
+        showTouch: true,
+        unlockedLevels: [1],
+        completedLevels: [],
+        levelStars: {},
+        levelBestScores: {},
+        selectedDifficulty: 'easy',
+        selectedLevelId: 1
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('pelican_cycling_save_v1');
+          if (!raw) return structuredCloneSafe(defaultSave);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredCloneSafe(defaultSave),
+            ...parsed,
+            unlockedLevels: Array.isArray(parsed.unlockedLevels) && parsed.unlockedLevels.length ? parsed.unlockedLevels : [1],
+            completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+            levelStars: parsed.levelStars || {},
+            levelBestScores: parsed.levelBestScores || {}
+          };
+        } catch (e) {
+          return structuredCloneSafe(defaultSave);
+        }
+      }
+
+      function structuredCloneSafe(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function writeSave(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+          // Ignore sandbox storage restrictions
+        }
+      }
+
+      let save = loadSave();
+
+      function getTotalStars(data = save) {
+        return Object.values(data.levelStars || {}).reduce((acc, n) => acc + (Number(n) || 0), 0);
+      }
+
+      function isDifficultyUnlocked(diff) {
+        if (diff === 'easy') return true;
+        if (diff === 'medium') return [1, 2, 3].every(id => save.completedLevels.includes(id));
+        if (diff === 'hard') return [4, 5, 6].every(id => save.completedLevels.includes(id));
+        return false;
+      }
+
+      function isLevelUnlocked(levelId) {
+        return save.unlockedLevels.includes(levelId);
+      }
+
+      function getHighestUnlockedLevel() {
+        return Math.max(1, ...save.unlockedLevels);
+      }
+
+      /* =========================================================
+       * 3. Web Audio API Synthesizer (Dynamic Tempo per Level)
+       * ========================================================= */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.bgmTimer = null;
+          this.bgmStep = 0;
+          this.pedalTimer = 0;
+          this.coinCombo = 0;
+          this.lastCoinTime = 0;
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        tone(freq, duration, type = 'sine', volume = 0.12, slideTo = null) {
+          if (!save.sfx) return;
+          this.ensureContext();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        playJump(isDouble = false) {
+          this.tone(isDouble ? 430 : 280, 0.17, isDouble ? 'triangle' : 'sine', 0.14, isDouble ? 790 : 590);
+        }
+
+        playCoin() {
+          const nowMs = performance.now();
+          this.coinCombo = nowMs - this.lastCoinTime < 650 ? Math.min(8, this.coinCombo + 1) : 0;
+          this.lastCoinTime = nowMs;
+          const base = 740 + this.coinCombo * 55;
+          this.tone(base, 0.09, 'sine', 0.12, base * 1.25);
+          setTimeout(() => this.tone(base * 1.35, 0.11, 'triangle', 0.09), 45);
+        }
+
+        playPowerup() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+            setTimeout(() => this.tone(n, 0.13, 'triangle', 0.13), i * 55);
+          });
+        }
+
+        playHit(shielded = false) {
+          if (shielded) {
+            this.tone(520, 0.2, 'triangle', 0.14, 240);
+          } else {
+            this.tone(180, 0.25, 'sawtooth', 0.14, 72);
+            setTimeout(() => this.tone(130, 0.18, 'square', 0.09, 60), 60);
+          }
+        }
+
+        playSplash() {
+          this.tone(360, 0.12, 'sine', 0.1, 180);
+          setTimeout(() => this.tone(480, 0.08, 'triangle', 0.07, 260), 40);
+        }
+
+        playBell() {
+          this.tone(1318, 0.18, 'sine', 0.09);
+          setTimeout(() => this.tone(1568, 0.22, 'sine', 0.08), 80);
+        }
+
+        playPedalTick() {
+          this.tone(210, 0.03, 'triangle', 0.024, 160);
+        }
+
+        playVictory() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 880, 1046.5, 1318.5];
+          notes.forEach((n, i) => {
+            setTimeout(() => this.tone(n, 0.2, 'triangle', 0.15), i * 85);
+          });
+        }
+
+        playGameOver(isRecord = false) {
+          if (isRecord) {
+            this.playVictory();
+          } else {
+            [392, 349.23, 329.63, 261.63].forEach((n, i) => {
+              setTimeout(() => this.tone(n, 0.22, 'sine', 0.13), i * 115);
+            });
+          }
+        }
+
+        startBGM(tempoMs = 260) {
+          this.stopBGM();
+          if (!save.bgm) return;
+          this.ensureContext();
+          const melody = [
+            523.25, 659.25, 783.99, 659.25,
+            587.33, 698.46, 880.00, 698.46,
+            523.25, 659.25, 783.99, 1046.5,
+            880.00, 783.99, 659.25, 587.33
+          ];
+          const bass = [261.63, 261.63, 293.66, 293.66, 261.63, 261.63, 196.0, 246.94];
+
+          this.bgmTimer = setInterval(() => {
+            if (!save.bgm || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const note = melody[this.bgmStep % melody.length];
+
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(note, now);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(0.035, now + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+
+            if (this.bgmStep % 2 === 0) {
+              const bOsc = this.ctx.createOscillator();
+              const bG = this.ctx.createGain();
+              bOsc.type = 'sine';
+              bOsc.frequency.setValueAtTime(bass[(this.bgmStep / 2) % bass.length], now);
+              bG.gain.setValueAtTime(0.001, now);
+              bG.gain.linearRampToValueAtTime(0.026, now + 0.02);
+              bG.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+              bOsc.connect(bG);
+              bG.connect(this.ctx.destination);
+              bOsc.start(now);
+              bOsc.stop(now + 0.3);
+            }
+            this.bgmStep++;
+          }, tempoMs);
+        }
+
+        stopBGM() {
+          if (this.bgmTimer) {
+            clearInterval(this.bgmTimer);
+            this.bgmTimer = null;
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* =========================================================
+       * 4. Scene Themes (Biomes + Mountain, Storm & Championship)
+       * ========================================================= */
+      const THEMES = {
+        countryside: {
+          id: 'countryside', name: '阳光乡间', icon: '🌻',
+          skyTop: '#56ccf2', skyBottom: '#d4f1ff', sunColor: '#ffe066',
+          farHill: '#9be28d', midHill: '#69c964', groundTop: '#5cb85c',
+          roadColor: '#64748b', roadEdge: '#cbd5e1', lineColor: '#fef08a',
+          props: ['house', 'tree', 'mailbox', 'sign', 'sheep']
+        },
+        forest: {
+          id: 'forest', name: '清幽森林', icon: '🌲',
+          skyTop: '#38bdf8', skyBottom: '#bbf7d0', sunColor: '#fef08a',
+          farHill: '#34d399', midHill: '#10b981', groundTop: '#15803d',
+          roadColor: '#57534e', roadEdge: '#d6d3d1', lineColor: '#fde68a',
+          props: ['pine', 'cabin', 'mushroom', 'sign', 'sheep']
+        },
+        mountain: {
+          id: 'mountain', name: '翠峰山地', icon: '⛰️',
+          skyTop: '#3b82f6', skyBottom: '#dbeafe', sunColor: '#fde047',
+          farHill: '#64748b', midHill: '#475569', groundTop: '#65a30d',
+          roadColor: '#475569', roadEdge: '#e2e8f0', lineColor: '#fde047',
+          props: ['pine', 'sign', 'cabin', 'tree']
+        },
+        beach: {
+          id: 'beach', name: '蔚蓝海滨', icon: '🏖️',
+          skyTop: '#0ea5e9', skyBottom: '#bae6fd', sunColor: '#ffd43b',
+          farHill: '#38bdf8', midHill: '#0284c7', groundTop: '#fde68a',
+          roadColor: '#94a3b8', roadEdge: '#f8fafc', lineColor: '#ffffff',
+          props: ['palm', 'umbrella', 'lighthouse', 'sign']
+        },
+        city: {
+          id: 'city', name: '活力城市', icon: '🏙️',
+          skyTop: '#60a5fa', skyBottom: '#fed7aa', sunColor: '#fb923c',
+          farHill: '#94a3b8', midHill: '#64748b', groundTop: '#86efac',
+          roadColor: '#475569', roadEdge: '#e2e8f0', lineColor: '#fde047',
+          props: ['lamp', 'house', 'sign', 'tree']
+        },
+        storm: {
+          id: 'storm', name: '暴风山谷', icon: '🌪️',
+          skyTop: '#4c1d95', skyBottom: '#a78bfa', sunColor: '#f5d0fe',
+          farHill: '#5b21b6', midHill: '#4338ca', groundTop: '#3730a3',
+          roadColor: '#334155', roadEdge: '#cbd5e1', lineColor: '#facc15',
+          props: ['pine', 'sign', 'lamp']
+        },
+        snow: {
+          id: 'snow', name: '奇幻雪地', icon: '❄️',
+          skyTop: '#7dd3fc', skyBottom: '#f0f9ff', sunColor: '#ffffff',
+          farHill: '#cbd5e1', midHill: '#e2e8f0', groundTop: '#f8fafc',
+          roadColor: '#64748b', roadEdge: '#ffffff', lineColor: '#bae6fd',
+          props: ['snowpine', 'snowman', 'chalet', 'sign']
+        },
+        championship: {
+          id: 'championship', name: '鹈鹕冠军赛', icon: '🏆',
+          skyTop: '#7c3aed', skyBottom: '#fda4af', sunColor: '#fde047',
+          farHill: '#c084fc', midHill: '#818cf8', groundTop: '#22c55e',
+          roadColor: '#334155', roadEdge: '#fde047', lineColor: '#ffffff',
+          props: ['banner', 'lamp', 'tree', 'sign']
+        }
+      };
+
+      const ENDLESS_BIOME_KEYS = ['countryside', 'forest', 'beach', 'city', 'snow'];
+
+      /* =========================================================
+       * 5. Canvas & Core Game State
+       * ========================================================= */
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let baseRoadY = H * 0.76;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        baseRoadY = Math.max(H * 0.74, H - 155);
+      }
+
+      const keys = { up: false, down: false, left: false, right: false, jump: false };
+
+      const state = {
+        mode: 'menu', // 'menu' | 'playing' | 'paused' | 'victory' | 'gameover'
+        playType: 'level', // 'level' | 'endless'
+        activeLevel: null, // LevelConfig object when playType === 'level'
+        prevModeBeforeSettings: 'menu',
+        prevScreenBeforeReset: 'map',
+        distance: 0,
+        score: 0,
+        coins: 0,
+        collisions: 0,
+        jumpedObstacles: 0,
+        hearts: 3,
+        maxHearts: 3,
+        baseSpeed: 280,
+        speed: 280,
+        themeKey: 'countryside',
+        time: 0,
+        shakeTimer: 0,
+        slowTimer: 0,
+        nextObstacleDist: 380,
+        nextCoinDist: 220,
+        nextPowerupDist: 700,
+        nextEventDist: 650,
+        worldScroll: 0,
+        isNewRecord: false,
+        finishLineSpawned: false
+      };
+
+      const player = {
+        x: 160,
+        y: 0, // height above local roadY (negative = up)
+        vy: 0,
+        jumpsLeft: 2,
+        pedalPhase: 0,
+        tilt: 0,
+        squash: 1,
+        invulnTimer: 0,
+        hurtTimer: 0,
+        celebrateTimer: 0,
+        scarfWave: 0,
+        blinkTimer: 2.5,
+        isBlinking: false,
+        powers: { feather: 0, boost: 0, magnet: 0, shield: false }
+      };
+
+      let obstacles = [];
+      let coins = [];
+      let powerups = [];
+      let particles = [];
+      let floatingTexts = [];
+      let clouds = [];
+      let props = [];
+      let snowflakes = [];
+
+      function getCurrentTheme() {
+        return THEMES[state.themeKey] || THEMES.countryside;
+      }
+
+      function getSlopeAmp() {
+        return state.playType === 'level' && state.activeLevel ? state.activeLevel.slopeAmp : 0;
+      }
+
+      // Smooth undulating road elevation for Mountain / Storm / Championship levels
+      function getRoadYAt(screenX) {
+        const amp = getSlopeAmp();
+        if (amp <= 0) return baseRoadY;
+        const wx = screenX + state.worldScroll;
+        return baseRoadY + Math.sin(wx * 0.0042) * amp;
+      }
+
+      function getRoadSlopeAt(screenX) {
+        const amp = getSlopeAmp();
+        if (amp <= 0) return 0;
+        const wx = screenX + state.worldScroll;
+        return Math.cos(wx * 0.0042) * amp * 0.0042;
+      }
+
+      function initScenery() {
+        clouds = [];
+        for (let i = 0; i < 7; i++) {
+          clouds.push({
+            x: Math.random() * W,
+            y: 40 + Math.random() * (H * 0.25),
+            scale: 0.65 + Math.random() * 0.75,
+            speed: 14 + Math.random() * 20
+          });
+        }
+        props = [];
+        for (let i = 0; i < 10; i++) spawnProp(i * (W / 5) + Math.random() * 80);
+        snowflakes = [];
+        for (let i = 0; i < 48; i++) {
+          snowflakes.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 2 + Math.random() * 3.5,
+            vy: 35 + Math.random() * 45,
+            vx: -20 - Math.random() * 25
+          });
+        }
+      }
+
+      function spawnProp(xPos) {
+        const theme = getCurrentTheme();
+        const kind = theme.props[Math.floor(Math.random() * theme.props.length)];
+        props.push({ x: xPos, kind, scale: 0.85 + Math.random() * 0.3 });
+      }
+
+      /* =========================================================
+       * 6. UI Elements & Rendering Helpers
+       * ========================================================= */
+      const elHud = document.getElementById('hud');
+      const elLevelPill = document.getElementById('hud-level-pill');
+      const elProgressWrap = document.getElementById('level-progress-wrap');
+      const elTouch = document.getElementById('touch-controls');
+      const elPowerupBar = document.getElementById('powerup-bar');
+      const elBanner = document.getElementById('banner-toast');
+
+      const elStartOverlay = document.getElementById('start-overlay');
+      const elMapOverlay = document.getElementById('map-overlay');
+      const elLevelCompleteOverlay = document.getElementById('level-complete-overlay');
+      const elPauseOverlay = document.getElementById('pause-overlay');
+      const elSettingsOverlay = document.getElementById('settings-overlay');
+      const elResetOverlay = document.getElementById('reset-confirm-overlay');
+      const elGameOverOverlay = document.getElementById('gameover-overlay');
+
+      let bannerTimeout = null;
+      function showBanner(text) {
+        elBanner.textContent = text;
+        elBanner.classList.add('show');
+        if (bannerTimeout) clearTimeout(bannerTimeout);
+        bannerTimeout = setTimeout(() => elBanner.classList.remove('show'), 2600);
+      }
+
+      function hideAllOverlays() {
+        [elStartOverlay, elMapOverlay, elLevelCompleteOverlay, elPauseOverlay, elSettingsOverlay, elResetOverlay, elGameOverOverlay]
+          .forEach(el => el.classList.add('hidden'));
+      }
+
+      function refreshRecordsUI() {
+        const stars = getTotalStars();
+        document.getElementById('start-total-stars').textContent = `⭐ ${stars}/27`;
+        document.getElementById('start-best-score').textContent = Math.floor(save.bestScore);
+        document.getElementById('start-best-dist').textContent = Math.floor(save.bestDistance) + 'm';
+        document.getElementById('start-total-coins').textContent = save.totalCoins;
+
+        const nextId = Math.min(9, save.selectedLevelId || getHighestUnlockedLevel());
+        const lvl = LEVEL_CONFIGS.find(l => l.id === nextId) || LEVEL_CONFIGS[0];
+        document.getElementById('btn-continue-level').textContent = `▶️ 继续第 ${lvl.id} 关 · ${lvl.name}`;
+      }
+
+      function refreshAudioButtons() {
+        const allOn = save.sfx || save.bgm;
+        document.getElementById('btn-hud-sound').textContent = allOn ? '🔊' : '🔇';
+        document.getElementById('btn-start-sound').textContent = allOn ? '🔊 音效: 开' : '🔇 音效: 关';
+
+        const btnSfx = document.getElementById('toggle-sfx');
+        btnSfx.textContent = save.sfx ? '已开启' : '已关闭';
+        btnSfx.classList.toggle('on', save.sfx);
+
+        const btnBgm = document.getElementById('toggle-bgm');
+        btnBgm.textContent = save.bgm ? '已开启' : '已关闭';
+        btnBgm.classList.toggle('on', save.bgm);
+
+        const btnGlasses = document.getElementById('toggle-glasses');
+        btnGlasses.textContent = save.sunglasses ? '佩戴中' : '未佩戴';
+        btnGlasses.classList.toggle('on', save.sunglasses);
+
+        const btnTouch = document.getElementById('toggle-touch');
+        btnTouch.textContent = save.showTouch ? '显示中' : '已隐藏';
+        btnTouch.classList.toggle('on', save.showTouch);
+
+        const stars = getTotalStars();
+
+        document.querySelectorAll('#helmet-swatches .swatch').forEach(sw => {
+          const req = Number(sw.dataset.unlockStars || 0);
+          const locked = stars < req;
+          sw.classList.toggle('locked-swatch', locked);
+          sw.classList.toggle('active', !locked && sw.dataset.color === save.helmetColor);
+        });
+
+        document.querySelectorAll('#scarf-swatches .swatch').forEach(sw => {
+          sw.classList.toggle('active', sw.dataset.color === save.scarfColor);
+        });
+
+        document.querySelectorAll('#bike-swatches .swatch').forEach(sw => {
+          const req = Number(sw.dataset.unlockStars || 0);
+          const locked = stars < req;
+          sw.classList.toggle('locked-swatch', locked);
+          sw.classList.toggle('active', !locked && sw.dataset.color === save.bikeColor);
+        });
+      }
+
+      function syncTouchVisibility() {
+        elTouch.classList.toggle('hidden', !(state.mode === 'playing' && save.showTouch));
+      }
+
+      /* =========================================================
+       * 7. Level Map Renderer (LevelSelectScene / LevelMap)
+       * ========================================================= */
+      function renderLevelMap() {
+        const stars = getTotalStars();
+        document.getElementById('map-stars-chip').textContent = `⭐ ${stars} / 27`;
+        document.getElementById('map-coins-chip').textContent = `🪙 ${save.totalCoins}`;
+
+        // Update difficulty tabs
+        ['easy', 'medium', 'hard'].forEach(diff => {
+          const unlocked = isDifficultyUnlocked(diff);
+          const ids = DIFFICULTY_META[diff].levelIds;
+          const diffStars = ids.reduce((s, id) => s + (save.levelStars[id] || 0), 0);
+          const statusEl = document.getElementById(`diff-${diff}-status`);
+          statusEl.textContent = unlocked ? `${diffStars}/9 ★` : '🔒 未解锁';
+
+          const tab = document.querySelector(`.diff-tab[data-diff="${diff}"]`);
+          tab.classList.toggle('active', save.selectedDifficulty === diff);
+          tab.classList.toggle('locked', !unlocked);
+        });
+
+        const curDiff = save.selectedDifficulty;
+        const zoneMap = document.getElementById('zone-map');
+        zoneMap.className = `zone-map ${curDiff}`;
+
+        const nodesWrap = document.getElementById('route-nodes');
+        const frontierId = getHighestUnlockedLevel();
+        const levelsInZone = LEVEL_CONFIGS.filter(l => l.difficulty === curDiff);
+
+        nodesWrap.innerHTML = levelsInZone.map(lvl => {
+          const unlocked = isLevelUnlocked(lvl.id);
+          const earnedStars = save.levelStars[lvl.id] || 0;
+          const best = save.levelBestScores[lvl.id] || 0;
+          const isCurrent = unlocked && lvl.id === frontierId;
+          const starHtml = [1, 2, 3].map(i => `<span class="${i <= earnedStars ? 'star-on' : 'star-off'}">★</span>`).join('');
+          const diffLabel = DIFFICULTY_META[lvl.difficulty].name;
+
+          return `
+            <div class="level-node ${unlocked ? '' : 'locked'} ${isCurrent ? 'current' : ''}" data-level-id="${lvl.id}">
+              <div class="ln-num">第 ${lvl.id} 关 · ${diffLabel}</div>
+              <div class="ln-name">${unlocked ? THEMES[lvl.theme].icon : '🔒'} ${lvl.name}</div>
+              <div class="ln-desc">${lvl.desc}</div>
+              <div class="ln-stars">${unlocked ? starHtml : '🔒 未解锁'}</div>
+              <div class="ln-meta">目标 ${lvl.targetDistance}m · 🪙${lvl.targetCoins} · 最佳 ${best}</div>
+            </div>
+          `;
+        }).join('');
+
+        nodesWrap.querySelectorAll('.level-node').forEach(node => {
+          node.addEventListener('click', () => {
+            const id = Number(node.dataset.levelId);
+            if (!isLevelUnlocked(id)) {
+              showBanner('🔒 请先完成前置关卡以解锁此关！');
+              return;
+            }
+            startLevel(id);
+          });
+        });
+
+        // Achievements
+        const badgeWrap = document.getElementById('badge-list');
+        badgeWrap.innerHTML = ACHIEVEMENTS.map(a => {
+          const ok = a.check(save);
+          return `<span class="ach-badge ${ok ? 'unlocked' : ''}">${a.name}</span>`;
+        }).join('');
+
+        const quickLvl = LEVEL_CONFIGS.find(l => l.id === frontierId) || LEVEL_CONFIGS[0];
+        document.getElementById('btn-map-quick-play').textContent = `🚲 挑战第 ${quickLvl.id} 关 · ${quickLvl.name}`;
+      }
+
+      function openLevelMap() {
+        sound.stopBGM();
+        state.mode = 'menu';
+        elHud.classList.add('hidden');
+        syncTouchVisibility();
+        hideAllOverlays();
+        renderLevelMap();
+        elMapOverlay.classList.remove('hidden');
+      }
+
+      /* =========================================================
+       * 8. HUD Update & Scoring / Reward Systems
+       * ========================================================= */
+      function updateHUD() {
+        let heartsHTML = '';
+        for (let i = 0; i < state.maxHearts; i++) {
+          heartsHTML += i < state.hearts ? '❤️' : '<span class="heart-lost">❤️</span>';
+        }
+        if (player.powers.shield) heartsHTML += ' 🛡️';
+        document.getElementById('hud-hearts').innerHTML = heartsHTML;
+        document.getElementById('hud-distance').textContent = Math.floor(state.distance) + 'm';
+        document.getElementById('hud-score').textContent = Math.floor(state.score);
+        document.getElementById('hud-coins').textContent = state.coins;
+        document.getElementById('hud-speed').textContent = Math.round(state.speed / 11) + ' km/h';
+
+        const theme = getCurrentTheme();
+        document.getElementById('hud-biome').textContent = `${theme.icon} ${theme.name}`;
+
+        if (state.playType === 'level' && state.activeLevel) {
+          const lvl = state.activeLevel;
+          elLevelPill.style.display = 'inline-flex';
+          elLevelPill.textContent = `🏁 第 ${lvl.id} 关 · ${lvl.name}`;
+          elProgressWrap.classList.remove('hidden');
+
+          const pct = Math.min(100, Math.floor((state.distance / lvl.targetDistance) * 100));
+          document.getElementById('lp-pct').textContent = `${pct}%`;
+          document.getElementById('lp-fill').style.width = `${pct}%`;
+
+          const elDist = document.getElementById('lp-task-dist');
+          elDist.textContent = `🏁 ${Math.floor(state.distance)}/${lvl.targetDistance}m`;
+          elDist.classList.toggle('done', state.distance >= lvl.targetDistance);
+
+          const elCoins = document.getElementById('lp-task-coins');
+          elCoins.textContent = `🪙 ${state.coins}/${lvl.targetCoins}`;
+          elCoins.classList.toggle('done', state.coins >= lvl.targetCoins);
+
+          const elHits = document.getElementById('lp-task-hits');
+          elHits.textContent = `💥 碰撞 ${state.collisions}/${lvl.maxCollisions}`;
+          elHits.classList.toggle('warn', state.collisions >= lvl.maxCollisions);
+
+          const elSp = document.getElementById('lp-task-special');
+          elSp.textContent = `🪽 跃过 ${state.jumpedObstacles}/${lvl.specialTask.target}`;
+          elSp.classList.toggle('done', state.jumpedObstacles >= lvl.specialTask.target);
+        } else {
+          elLevelPill.style.display = 'none';
+          elProgressWrap.classList.add('hidden');
+        }
+
+        // Power-up chips
+        const chips = [];
+        if (player.powers.shield) chips.push(`<div class="powerup-chip">🛡️ 护盾激活</div>`);
+        if (player.powers.feather > 0) {
+          const pct = Math.min(100, (player.powers.feather / 8) * 100);
+          chips.push(`<div class="powerup-chip">🪶 轻盈跳跃 <div class="powerup-progress"><div class="powerup-progress-fill" style="width:${pct}%;background:#38bdf8"></div></div></div>`);
+        }
+        if (player.powers.boost > 0) {
+          const pct = Math.min(100, (player.powers.boost / 5) * 100);
+          chips.push(`<div class="powerup-chip">⚡ 能量冲刺 <div class="powerup-progress"><div class="powerup-progress-fill" style="width:${pct}%;background:#f97316"></div></div></div>`);
+        }
+        if (player.powers.magnet > 0) {
+          const pct = Math.min(100, (player.powers.magnet / 9) * 100);
+          chips.push(`<div class="powerup-chip">🧲 金币磁铁 <div class="powerup-progress"><div class="powerup-progress-fill" style="width:${pct}%;background:#ec4899"></div></div></div>`);
+        }
+        elPowerupBar.innerHTML = chips.join('');
+      }
+
+      /* =========================================================
+       * 9. Level & Endless Start / Victory / Failure Lifecycle
+       * ========================================================= */
+      function clearRunEntities() {
+        obstacles = [];
+        coins = [];
+        powerups = [];
+        particles = [];
+        floatingTexts = [];
+        keys.up = keys.down = keys.left = keys.right = keys.jump = false;
+      }
+
+      function resetCommonState() {
+        clearRunEntities();
+        state.distance = 0;
+        state.score = 0;
+        state.coins = 0;
+        state.collisions = 0;
+        state.jumpedObstacles = 0;
+        state.shakeTimer = 0;
+        state.slowTimer = 0;
+        state.isNewRecord = false;
+        state.finishLineSpawned = false;
+
+        player.x = Math.min(180, W * 0.22);
+        player.y = 0;
+        player.vy = 0;
+        player.jumpsLeft = 2;
+        player.tilt = 0;
+        player.squash = 1;
+        player.invulnTimer = 0;
+        player.hurtTimer = 0;
+        player.celebrateTimer = 0;
+        player.powers = { feather: 0, boost: 0, magnet: 0, shield: false };
+      }
+
+      function startLevel(levelId) {
+        const lvl = LEVEL_CONFIGS.find(l => l.id === levelId) || LEVEL_CONFIGS[0];
+        sound.ensureContext();
+        resetCommonState();
+
+        state.playType = 'level';
+        state.activeLevel = lvl;
+        state.themeKey = lvl.theme;
+        state.maxHearts = lvl.maxCollisions + 1;
+        state.hearts = state.maxHearts;
+        state.baseSpeed = lvl.initialSpeed;
+        state.speed = lvl.initialSpeed;
+        state.nextObstacleDist = lvl.obstacleInterval;
+        state.nextCoinDist = 170;
+        state.nextPowerupDist = Math.round(520 / Math.max(0.3, lvl.powerupProb));
+        state.nextEventDist = lvl.id === 9 ? 280 : 480;
+
+        save.selectedLevelId = lvl.id;
+        save.selectedDifficulty = lvl.difficulty;
+        writeSave(save);
+
+        initScenery();
+        state.mode = 'playing';
+        hideAllOverlays();
+        elHud.classList.remove('hidden');
+        syncTouchVisibility();
+        updateHUD();
+        sound.playBell();
+        if (save.bgm) sound.startBGM(lvl.bgmTempo);
+        showBanner(`🏁 第 ${lvl.id} 关：${lvl.name} · 目标 ${lvl.targetDistance}m`);
+      }
+
+      function startEndlessGame() {
+        sound.ensureContext();
+        resetCommonState();
+
+        state.playType = 'endless';
+        state.activeLevel = null;
+        state.themeKey = 'countryside';
+        state.maxHearts = 3;
+        state.hearts = 3;
+        state.baseSpeed = 290;
+        state.speed = 290;
+        state.nextObstacleDist = 360;
+        state.nextCoinDist = 180;
+        state.nextPowerupDist = 650;
+        state.nextEventDist = 550;
+
+        initScenery();
+        state.mode = 'playing';
+        hideAllOverlays();
+        elHud.classList.remove('hidden');
+        syncTouchVisibility();
+        updateHUD();
+        sound.playBell();
+        if (save.bgm) sound.startBGM(260);
+        showBanner('♾️ 无尽骑行出发！');
+      }
+
+      function restartCurrent() {
+        if (state.playType === 'level' && state.activeLevel) {
+          startLevel(state.activeLevel.id);
+        } else {
+          startEndlessGame();
+        }
+      }
+
+      function pauseGame() {
+        if (state.mode !== 'playing') return;
+        state.mode = 'paused';
+        elPauseOverlay.classList.remove('hidden');
+        syncTouchVisibility();
+        sound.stopBGM();
+      }
+
+      function resumeGame() {
+        if (state.mode !== 'paused') return;
+        state.mode = 'playing';
+        elPauseOverlay.classList.add('hidden');
+        elSettingsOverlay.classList.add('hidden');
+        syncTouchVisibility();
+        if (save.bgm) {
+          const tempo = state.activeLevel ? state.activeLevel.bgmTempo : 260;
+          sound.startBGM(tempo);
+        }
+      }
+
+      function returnHome() {
+        state.mode = 'menu';
+        sound.stopBGM();
+        elHud.classList.add('hidden');
+        hideAllOverlays();
+        elStartOverlay.classList.remove('hidden');
+        syncTouchVisibility();
+        refreshRecordsUI();
+      }
+
+      function evaluateStars(lvl) {
+        let stars = 1;
+        const bonusCoins = Math.ceil(lvl.targetCoins * 1.25);
+        const lowHits = state.collisions <= Math.max(0, lvl.maxCollisions - 1);
+        const perfectHits = state.collisions === 0;
+        if (state.coins >= bonusCoins || lowHits) stars = 2;
+        if (state.coins >= bonusCoins && (perfectHits || (lvl.difficulty === 'easy' && state.collisions <= 1))) {
+          stars = 3;
+        }
+        return stars;
+      }
+
+      function triggerLevelVictory() {
+        const lvl = state.activeLevel;
+        state.mode = 'victory';
+        sound.stopBGM();
+        syncTouchVisibility();
+        player.celebrateTimer = 4;
+
+        const stars = evaluateStars(lvl);
+        const prevStarsTotal = getTotalStars();
+        const finalScore = Math.floor(state.score + lvl.rewardCoins * 5 + stars * 150);
+
+        const rewards = [`🪙 通关奖励 +${lvl.rewardCoins} 金币`];
+        if (!save.completedLevels.includes(lvl.id)) save.completedLevels.push(lvl.id);
+        if (lvl.id < 9 && !save.unlockedLevels.includes(lvl.id + 1)) {
+          save.unlockedLevels.push(lvl.id + 1);
+          rewards.push(`🔓 解锁第 ${lvl.id + 1} 关`);
+        }
+        if (lvl.id === 3) rewards.push('🌊 解锁中级模式：山海区域！');
+        if (lvl.id === 6) rewards.push('⚡ 解锁困难模式：极限区域！');
+
+        save.levelStars[lvl.id] = Math.max(save.levelStars[lvl.id] || 0, stars);
+        save.levelBestScores[lvl.id] = Math.max(save.levelBestScores[lvl.id] || 0, finalScore);
+        save.bestScore = Math.max(save.bestScore, finalScore);
+        save.bestDistance = Math.max(save.bestDistance, Math.floor(state.distance));
+        save.totalCoins += state.coins + lvl.rewardCoins;
+
+        const newStarsTotal = getTotalStars();
+        if (prevStarsTotal < 6 && newStarsTotal >= 6) rewards.push('🚲 解锁极光翠绿自行车！');
+        if (prevStarsTotal < 12 && newStarsTotal >= 12) rewards.push('👑 解锁冠军皇冠头盔！');
+        if (prevStarsTotal < 15 && newStarsTotal >= 15) rewards.push('🚲 解锁皇家紫晶自行车！');
+        if (prevStarsTotal < 20 && newStarsTotal >= 20) rewards.push('🏆 解锁冠军鎏金自行车！');
+
+        if (lvl.id < 9) {
+          save.selectedLevelId = lvl.id + 1;
+          save.selectedDifficulty = LEVEL_CONFIGS[lvl.id].difficulty;
+        }
+        writeSave(save);
+
+        spawnBurst(player.x, getRoadYAt(player.x) + player.y - 40, '#ffd43b', 30);
+        spawnBurst(player.x + 20, getRoadYAt(player.x) + player.y - 50, '#22c55e', 24);
+        sound.playVictory();
+
+        document.getElementById('lc-title').textContent = `第 ${lvl.id} 关 · ${lvl.name}`;
+        document.getElementById('lc-stars').innerHTML = [1, 2, 3]
+          .map(i => `<span class="${i <= stars ? 'star-on' : 'star-off'}">★</span>`).join('');
+        document.getElementById('lc-subtitle').textContent = stars === 3
+          ? '太惊艳了！三星完美通关，鹈鹕赢得全场欢呼！'
+          : stars === 2
+          ? '出色的骑行表现！再多收一点金币或减少碰撞即可冲击三星！'
+          : '成功通关！继续挑战下一关或重刷三星奖励吧！';
+        document.getElementById('lc-score').textContent = finalScore;
+        document.getElementById('lc-coins').textContent = `${state.coins} (+${lvl.rewardCoins})`;
+        document.getElementById('lc-hits-jumps').textContent = `${state.collisions}次 / ${state.jumpedObstacles}个`;
+        document.getElementById('lc-rewards').innerHTML = rewards.map(r => `<span class="reward-pill">${r}</span>`).join('');
+
+        const btnNext = document.getElementById('btn-lc-next');
+        if (lvl.id < 9) {
+          btnNext.style.display = 'inline-flex';
+          btnNext.textContent = `➡️ 下一关：第 ${lvl.id + 1} 关`;
+        } else {
+          btnNext.style.display = 'none';
+        }
+
+        elLevelCompleteOverlay.classList.remove('hidden');
+        refreshRecordsUI();
+      }
+
+      function triggerGameOver(failReason = '') {
+        state.mode = 'gameover';
+        sound.stopBGM();
+        syncTouchVisibility();
+
+        const finalScore = Math.floor(state.score);
+        const finalDist = Math.floor(state.distance);
+        let newRec = false;
+        if (finalScore > save.bestScore) { save.bestScore = finalScore; newRec = true; }
+        if (finalDist > save.bestDistance) { save.bestDistance = finalDist; newRec = true; }
+        save.totalCoins += state.coins;
+        writeSave(save);
+
+        state.isNewRecord = newRec;
+        sound.playGameOver(newRec && !failReason);
+
+        document.getElementById('new-record-badge').classList.toggle('hidden', !(newRec && state.playType === 'endless'));
+        document.getElementById('go-heading').textContent = state.playType === 'level' ? '挑战未完成！' : '骑行结束！';
+        document.getElementById('gameover-summary').textContent = failReason
+          || (newRec ? '太棒了！鹈鹕刷新了历史最佳纪录！' : '鹈鹕稳稳停下自行车，再来一次吧！');
+        document.getElementById('go-score').textContent = finalScore;
+        document.getElementById('go-dist').textContent = finalDist + 'm';
+        document.getElementById('go-coins').textContent = state.coins;
+        document.getElementById('go-best-score').textContent = Math.floor(save.bestScore);
+        document.getElementById('go-best-dist').textContent = Math.floor(save.bestDistance) + 'm';
+        const theme = getCurrentTheme();
+        document.getElementById('go-biome').textContent = `${theme.icon} ${theme.name}`;
+
+        elGameOverOverlay.classList.remove('hidden');
+        refreshRecordsUI();
+      }
+
+      /* =========================================================
+       * 10. Rhythmic & Fair Obstacle / Coin / Powerup Spawners
+       * ========================================================= */
+      function doJump() {
+        if (state.mode !== 'playing') return;
+        if (player.jumpsLeft > 0) {
+          const isDouble = player.jumpsLeft === 1 && player.y < -4;
+          const grace = state.activeLevel ? state.activeLevel.jumpGrace : 1.0;
+          const jumpVel = (player.powers.feather > 0 ? -625 : -575) * Math.min(1.08, Math.sqrt(grace));
+          player.vy = isDouble ? jumpVel * 0.88 : jumpVel;
+          player.jumpsLeft--;
+          player.squash = 1.24;
+          sound.playJump(isDouble);
+          spawnBurst(player.x - 10, getRoadYAt(player.x) + player.y, isDouble ? '#ffffff' : '#e2e8f0', 8);
+        }
+      }
+
+      function spawnBurst(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 60 + Math.random() * 190;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 60,
+            r: 3 + Math.random() * 4.5,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      function addFloatText(x, y, text, color = '#ffffff') {
+        floatingTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+      }
+
+      function makeObstacle(type, xOffset = 0, extraMove = 0) {
+        const ob = {
+          type,
+          x: W + 90 + xOffset,
+          w: 44, h: 36,
+          vxExtra: extraMove,
+          hit: false,
+          jumpedCounted: false,
+          anim: Math.random() * 10,
+          warning: false
+        };
+        if (type === 'rock') { ob.w = 42; ob.h = 30; }
+        else if (type === 'crate') { ob.w = 44; ob.h = 44; }
+        else if (type === 'puddle') { ob.w = 72; ob.h = 14; }
+        else if (type === 'barrier') { ob.w = 48; ob.h = 42; }
+        else if (type === 'animal') { ob.w = 38; ob.h = 28; ob.vxExtra = Math.max(45, extraMove); }
+        else if (type === 'pedestrian') { ob.w = 34; ob.h = 52; ob.vxExtra = Math.max(35, extraMove * 0.5); }
+        else if (type === 'cyclist') {
+          ob.w = 56; ob.h = 54;
+          ob.vxExtra = Math.max(125, extraMove);
+          ob.x = W + 185 + xOffset;
+          ob.warning = true;
+        }
+        obstacles.push(ob);
+      }
+
+      // Fair, speed-scaled rhythmic pattern spawner
+      function spawnLevelPattern() {
+        const lvl = state.activeLevel;
+        const safeGap = Math.max(210, state.speed * 0.62);
+        const mv = lvl ? lvl.obstacleMoveSpeed : 80;
+
+        if (!lvl) {
+          const pool = ['rock', 'crate', 'puddle', 'barrier', 'animal', 'cyclist', 'pedestrian'];
+          makeObstacle(pool[Math.floor(Math.random() * pool.length)], 0, mv);
+          return 0;
+        }
+
+        const combo = lvl.obstacleCombos[Math.floor(Math.random() * lvl.obstacleCombos.length)];
+        let extraDelay = 0;
+
+        switch (combo) {
+          case 'single_rock':
+            makeObstacle('rock', 0, 0);
+            break;
+          case 'rock_with_coin_arc':
+            makeObstacle('rock', 0, 0);
+            for (let i = 0; i < 3; i++) {
+              coins.push({ x: W + 62 + i * 32, y: -76 - (i === 1 ? 26 : 0), collected: false, phase: i * 0.5 });
+            }
+            break;
+          case 'single_crate':
+            makeObstacle('crate', 0, 0);
+            break;
+          case 'single_puddle':
+            makeObstacle('puddle', 0, 0);
+            break;
+          case 'rock_crate_pair':
+            makeObstacle('rock', 0, 0);
+            makeObstacle('crate', safeGap, 0);
+            extraDelay = safeGap;
+            break;
+          case 'crate_coin_high':
+            makeObstacle('crate', 0, 0);
+            for (let i = 0; i < 4; i++) coins.push({ x: W + 45 + i * 36, y: -125, collected: false, phase: i * 0.4 });
+            break;
+          case 'puddle_coin_line':
+            makeObstacle('puddle', 0, 0);
+            for (let i = 0; i < 4; i++) coins.push({ x: W + 60 + i * 38, y: -92, collected: false, phase: i * 0.4 });
+            break;
+          case 'double_rock':
+            makeObstacle('rock', 0, 0);
+            makeObstacle('rock', safeGap * 0.92, 0);
+            extraDelay = safeGap;
+            break;
+          case 'barrier_rock_seq':
+            makeObstacle('barrier', 0, 0);
+            makeObstacle('rock', safeGap, 0);
+            extraDelay = safeGap;
+            break;
+          case 'puddle_animal_seq':
+            makeObstacle('puddle', 0, 0);
+            makeObstacle('animal', safeGap * 1.1, mv);
+            extraDelay = safeGap * 1.1;
+            break;
+          case 'high_low_coins':
+            makeObstacle('barrier', 0, 0);
+            for (let i = 0; i < 5; i++) coins.push({ x: W + 50 + i * 38, y: -135, collected: false, phase: i * 0.4 });
+            break;
+          case 'moving_animal':
+            makeObstacle('animal', 0, mv);
+            break;
+          case 'cyclist_warning':
+            makeObstacle('cyclist', 0, mv);
+            extraDelay = 120;
+            break;
+          case 'pedestrian_crate':
+            makeObstacle('pedestrian', 0, mv * 0.4);
+            makeObstacle('crate', safeGap * 1.05, 0);
+            extraDelay = safeGap;
+            break;
+          case 'crate_barrier_combo':
+            makeObstacle('crate', 0, 0);
+            makeObstacle('barrier', safeGap, 0);
+            extraDelay = safeGap;
+            break;
+          case 'triple_rhythm_barriers':
+            makeObstacle('barrier', 0, 0);
+            makeObstacle('rock', safeGap, 0);
+            makeObstacle('barrier', safeGap * 2.0, 0);
+            extraDelay = safeGap * 2.0;
+            break;
+          case 'barrier_puddle_jump':
+          case 'puddle_barrier_jump':
+            makeObstacle('puddle', 0, 0);
+            makeObstacle('barrier', safeGap * 0.95, 0);
+            extraDelay = safeGap;
+            break;
+          case 'puddle_chain_jump':
+            makeObstacle('puddle', 0, 0);
+            makeObstacle('puddle', safeGap * 0.9, 0);
+            makeObstacle('crate', safeGap * 1.85, 0);
+            extraDelay = safeGap * 1.85;
+            break;
+          case 'moving_animal_barrier':
+            makeObstacle('animal', 0, mv);
+            makeObstacle('barrier', safeGap * 1.1, 0);
+            extraDelay = safeGap * 1.1;
+            break;
+          case 'cyclist_crate_rhythm':
+            makeObstacle('crate', 0, 0);
+            makeObstacle('cyclist', safeGap * 1.25, mv);
+            extraDelay = safeGap * 1.3;
+            break;
+          case 'championship_gauntlet':
+            makeObstacle('barrier', 0, 0);
+            makeObstacle('puddle', safeGap * 0.95, 0);
+            makeObstacle('animal', safeGap * 1.95, mv);
+            for (let i = 0; i < 4; i++) coins.push({ x: W + 90 + i * 44, y: -130, collected: false, phase: i * 0.4 });
+            extraDelay = safeGap * 2.0;
+            break;
+          default:
+            makeObstacle('rock', 0, 0);
+        }
+        return extraDelay;
+      }
+
+      function spawnCoinPattern() {
+        const pattern = Math.floor(Math.random() * 3);
+        const startX = W + 60;
+        if (pattern === 0) {
+          const h = Math.random() > 0.5 ? 26 : 96;
+          for (let i = 0; i < 5; i++) coins.push({ x: startX + i * 40, y: -h, collected: false, phase: i * 0.4 });
+        } else if (pattern === 1) {
+          for (let i = 0; i < 5; i++) {
+            const arcY = Math.sin((i / 4) * Math.PI) * 112 + 26;
+            coins.push({ x: startX + i * 42, y: -arcY, collected: false, phase: i * 0.5 });
+          }
+        } else {
+          for (let i = 0; i < 4; i++) coins.push({ x: startX + i * 44, y: -140, collected: false, phase: i * 0.4 });
+        }
+      }
+
+      function spawnPowerup() {
+        const types = ['feather', 'boost', 'shield', 'magnet'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        powerups.push({
+          type, x: W + 70, y: -76 - Math.random() * 68,
+          phase: Math.random() * 6, collected: false
+        });
+      }
+
+      function triggerSpecialEvent() {
+        const ev = Math.floor(Math.random() * 2);
+        if (ev === 0) {
+          showBanner('✨ 特别事件：金币雨来袭！');
+          sound.playBell();
+          for (let i = 0; i < 10; i++) {
+            coins.push({ x: W + 80 + i * 48, y: -32 - (i % 3) * 44, collected: false, phase: i * 0.3 });
+          }
+        } else {
+          showBanner('🍃 顺风助力！轻盈跳跃已激活！');
+          sound.playPowerup();
+          player.powers.feather = Math.max(player.powers.feather, 5);
+        }
+      }
+
+      /* =========================================================
+       * 11. Main Update Loop (Delta-Time Driven)
+       * ========================================================= */
+      function update(dt) {
+        state.time += dt;
+
+        player.blinkTimer -= dt;
+        if (player.blinkTimer <= 0) {
+          player.isBlinking = !player.isBlinking;
+          player.blinkTimer = player.isBlinking ? 0.13 : 2.2 + Math.random() * 2.5;
+        }
+
+        if (state.mode === 'menu') {
+          const demoSpd = 170;
+          state.worldScroll += demoSpd * dt;
+          player.x = Math.min(180, W * 0.22);
+          player.y = 0;
+          player.pedalPhase += dt * 7.5;
+          player.scarfWave += dt * 8;
+          updateScenery(demoSpd, dt);
+          return;
+        }
+
+        if (state.mode !== 'playing') {
+          if (state.mode === 'victory' || state.mode === 'gameover') {
+            updateParticles(dt);
+          }
+          return;
+        }
+
+        const lvl = state.activeLevel;
+
+        // Speed progression
+        if (state.playType === 'level' && lvl) {
+          const progress = Math.min(1, state.distance / lvl.targetDistance);
+          const targetBase = lvl.initialSpeed + (lvl.maxSpeed - lvl.initialSpeed) * progress;
+          state.baseSpeed += (targetBase - state.baseSpeed) * Math.min(1, dt * (lvl.acceleration / 10));
+        } else {
+          const targetBase = Math.min(540, 290 + state.distance * 0.11);
+          state.baseSpeed += (targetBase - state.baseSpeed) * dt * 1.5;
+        }
+
+        let desiredSpeed = state.baseSpeed;
+        if (keys.up) desiredSpeed *= 1.3;
+        if (keys.down) desiredSpeed *= 0.65;
+        if (player.powers.boost > 0) desiredSpeed = Math.max(desiredSpeed, state.baseSpeed * 1.6);
+        if (state.slowTimer > 0) { desiredSpeed *= 0.64; state.slowTimer -= dt; }
+        state.speed += (desiredSpeed - state.speed) * Math.min(1, dt * 6);
+
+        // Horizontal position & posture tilt (includes terrain slope!)
+        const minX = 75;
+        const maxX = Math.min(W * 0.45, 360);
+        const slopeAngle = Math.atan(getRoadSlopeAt(player.x));
+        let targetTilt = player.y === 0 ? slopeAngle : 0;
+        if (keys.left) { player.x = Math.max(minX, player.x - 210 * dt); targetTilt -= 0.13; }
+        if (keys.right) { player.x = Math.min(maxX, player.x + 210 * dt); targetTilt += 0.13; }
+        if (keys.up || player.powers.boost > 0) targetTilt += 0.08;
+        if (player.y < -2) targetTilt = Math.max(-0.34, Math.min(0.28, player.vy * 0.00055));
+        player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 10);
+
+        // Jump physics
+        const gravity = player.powers.feather > 0 ? 960 : 1520;
+        if (player.y < 0 || player.vy < 0) {
+          player.vy += gravity * dt;
+          player.y += player.vy * dt;
+          if (player.y >= 0) {
+            player.y = 0;
+            player.vy = 0;
+            player.jumpsLeft = 2;
+            player.squash = 0.78;
+            spawnBurst(player.x, getRoadYAt(player.x) + 2, '#cbd5e1', 6);
+          }
+        }
+        player.squash += (1 - player.squash) * Math.min(1, dt * 12);
+
+        const pedalRate = (state.speed / 35) * (player.y < -5 ? 0.35 : 1);
+        player.pedalPhase += dt * pedalRate;
+        player.scarfWave += dt * (7 + state.speed / 45);
+        if (player.y === 0) {
+          sound.pedalTimer += dt * (state.speed / 280);
+          if (sound.pedalTimer > 0.34) {
+            sound.pedalTimer = 0;
+            sound.playPedalTick();
+          }
+        }
+
+        if (player.powers.feather > 0) player.powers.feather = Math.max(0, player.powers.feather - dt);
+        if (player.powers.boost > 0) {
+          player.powers.boost = Math.max(0, player.powers.boost - dt);
+          if (Math.random() < 0.5) {
+            particles.push({
+              x: player.x - 36,
+              y: getRoadYAt(player.x) + player.y - 26 + (Math.random() - 0.5) * 18,
+              vx: -state.speed * 0.5,
+              vy: (Math.random() - 0.5) * 30,
+              r: 4 + Math.random() * 4,
+              color: Math.random() > 0.5 ? '#fb923c' : '#facc15',
+              life: 0.25, maxLife: 0.25
+            });
+          }
+        }
+        if (player.powers.magnet > 0) player.powers.magnet = Math.max(0, player.powers.magnet - dt);
+        if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+        if (player.hurtTimer > 0) player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+        if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+        // Distance & Score
+        const dx = state.speed * dt;
+        state.worldScroll += dx;
+        const deltaMeters = dx / 26;
+        state.distance += deltaMeters;
+        state.score += deltaMeters * (player.powers.boost > 0 ? 2.2 : 1.2);
+
+        // Endless mode biome cycle
+        if (state.playType === 'endless') {
+          const idx = Math.floor(state.distance / 500) % ENDLESS_BIOME_KEYS.length;
+          const nextKey = ENDLESS_BIOME_KEYS[idx];
+          if (nextKey !== state.themeKey) {
+            state.themeKey = nextKey;
+            const t = getCurrentTheme();
+            showBanner(`${t.icon} 进入新场景：${t.name}！`);
+            sound.playBell();
+          }
+        }
+
+        // Level mode completion check
+        if (state.playType === 'level' && lvl && state.distance >= lvl.targetDistance) {
+          const missed = [];
+          if (state.coins < lvl.targetCoins) missed.push(`金币不足（${state.coins}/${lvl.targetCoins}）`);
+          if (state.jumpedObstacles < lvl.specialTask.target) missed.push(`跃过障碍不足（${state.jumpedObstacles}/${lvl.specialTask.target}）`);
+          if (state.collisions > lvl.maxCollisions) missed.push(`碰撞次数过多`);
+
+          updateHUD();
+          if (missed.length === 0) {
+            triggerLevelVictory();
+          } else {
+            triggerGameOver(`已抵达终点，但未达成全部目标：${missed.join('，')}。再试一次吧！`);
+          }
+          return;
+        }
+
+        // Spawners (stop spawning right before finish line in level mode)
+        const nearFinish = state.playType === 'level' && lvl && (lvl.targetDistance - state.distance) < 30;
+        if (!nearFinish) {
+          state.nextObstacleDist -= dx;
+          if (state.nextObstacleDist <= 0) {
+            const extraDelay = spawnLevelPattern();
+            const baseInt = lvl ? lvl.obstacleInterval : Math.max(250, 440 - state.distance * 0.08);
+            const jitter = lvl ? (140 / lvl.obstacleDensity) : 250;
+            state.nextObstacleDist = baseInt + extraDelay + Math.random() * jitter;
+          }
+
+          state.nextCoinDist -= dx;
+          if (state.nextCoinDist <= 0) {
+            const prob = lvl ? lvl.coinProb : 0.85;
+            if (Math.random() <= prob) spawnCoinPattern();
+            state.nextCoinDist = (lvl ? 230 : 260) + Math.random() * 190;
+          }
+
+          state.nextPowerupDist -= dx;
+          if (state.nextPowerupDist <= 0) {
+            const prob = lvl ? lvl.powerupProb : 0.6;
+            if (Math.random() <= prob) spawnPowerup();
+            state.nextPowerupDist = 740 + Math.random() * 480;
+          }
+
+          state.nextEventDist -= deltaMeters;
+          if (state.nextEventDist <= 0) {
+            triggerSpecialEvent();
+            state.nextEventDist = (lvl && lvl.id === 9 ? 260 : 400) + Math.random() * 200;
+          }
+        }
+
+        // Obstacles update, jump-over tracking & collisions
+        const pRoadY = getRoadYAt(player.x);
+        const pHitX = player.x;
+        const pHitY = pRoadY + player.y - 26;
+        const hitPad = lvl ? (22 / lvl.jumpGrace) : 22;
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const ob = obstacles[i];
+          ob.x -= (state.speed + ob.vxExtra) * dt;
+          ob.anim += dt * 7;
+
+          // Track clean jump-over for special challenge
+          if (!ob.hit && !ob.jumpedCounted && ob.x < player.x - 32) {
+            ob.jumpedCounted = true;
+            state.jumpedObstacles++;
+            state.score += 10;
+            addFloatText(player.x - 10, pRoadY + player.y - 84, '🪽 +跃过!', '#4ade80');
+          }
+
+          if (!ob.hit) {
+            const obRoadY = getRoadYAt(ob.x);
+            const obCenterY = obRoadY - ob.h * 0.5;
+            const overlapX = Math.abs(pHitX - ob.x) < (ob.w * 0.44 + hitPad);
+            const overlapY = Math.abs(pHitY - obCenterY) < (ob.h * 0.44 + 22);
+
+            if (overlapX && overlapY) {
+              ob.hit = true;
+              if (ob.type === 'puddle') {
+                if (player.powers.boost <= 0) {
+                  state.slowTimer = 1.05;
+                  sound.playSplash();
+                  spawnBurst(ob.x, obRoadY - 4, '#38bdf8', 14);
+                  addFloatText(player.x, pRoadY - 75, '💦 踩水减速!', '#38bdf8');
+                }
+              } else if (player.powers.boost > 0) {
+                state.score += 35;
+                state.jumpedObstacles++;
+                sound.playCoin();
+                spawnBurst(ob.x, obRoadY - 22, '#fb923c', 16);
+                addFloatText(ob.x, obRoadY - 65, '💥 冲刺撞飞 +35', '#fb923c');
+              } else if (player.invulnTimer <= 0) {
+                if (player.powers.shield) {
+                  player.powers.shield = false;
+                  player.invulnTimer = 1.2;
+                  sound.playHit(true);
+                  spawnBurst(player.x, pRoadY + player.y - 30, '#38bdf8', 18);
+                  addFloatText(player.x, pRoadY + player.y - 85, '🛡️ 护盾抵挡!', '#38bdf8');
+                } else {
+                  state.collisions++;
+                  state.hearts--;
+                  player.invulnTimer = 1.6;
+                  player.hurtTimer = 0.55;
+                  state.shakeTimer = 0.3;
+                  state.slowTimer = 0.75;
+                  player.vy = -260;
+                  sound.playHit(false);
+                  spawnBurst(player.x, pRoadY + player.y - 30, '#ffffff', 14);
+                  addFloatText(player.x, pRoadY + player.y - 85, '😵 碰撞!', '#ff6b6b');
+                  if (state.hearts <= 0) {
+                    updateHUD();
+                    const reason = state.playType === 'level'
+                      ? `碰撞次数超过本关上限（最多允许 ${lvl.maxCollisions} 次），再接再厉！`
+                      : '';
+                    triggerGameOver(reason);
+                    return;
+                  }
+                }
+              }
+            }
+          }
+
+          if (ob.x < -120) obstacles.splice(i, 1);
+        }
+
+        // Coins update
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const c = coins[i];
+          c.x -= state.speed * dt;
+          c.phase += dt * 6;
+          const cRoadY = getRoadYAt(c.x);
+          const cy = cRoadY + c.y;
+
+          if (!c.collected && player.powers.magnet > 0) {
+            const dist = Math.hypot(player.x - c.x, (pRoadY + player.y - 30) - cy);
+            if (dist < 245) {
+              c.x += (player.x - c.x) * Math.min(1, dt * 11);
+              c.y += ((player.y - 30) - c.y) * Math.min(1, dt * 11);
+            }
+          }
+
+          if (!c.collected) {
+            const dist = Math.hypot(player.x - c.x, (pRoadY + player.y - 32) - (getRoadYAt(c.x) + c.y));
+            if (dist < 44) {
+              c.collected = true;
+              state.coins++;
+              state.score += 15;
+              sound.playCoin();
+              spawnBurst(c.x, getRoadYAt(c.x) + c.y, '#ffd43b', 7);
+              addFloatText(c.x, getRoadYAt(c.x) + c.y - 16, '+15', '#f59e0b');
+            }
+          }
+          if (c.collected || c.x < -60) coins.splice(i, 1);
+        }
+
+        // Powerups update
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const p = powerups[i];
+          p.x -= state.speed * dt;
+          p.phase += dt * 4.5;
+          const py = getRoadYAt(p.x) + p.y + Math.sin(p.phase) * 8;
+          const dist = Math.hypot(player.x - p.x, (pRoadY + player.y - 34) - py);
+          if (!p.collected && dist < 48) {
+            p.collected = true;
+            sound.playPowerup();
+            state.score += 40;
+            if (p.type === 'feather') {
+              player.powers.feather = 8;
+              addFloatText(p.x, py - 20, '🪶 轻盈跳跃!', '#38bdf8');
+              spawnBurst(p.x, py, '#38bdf8', 14);
+            } else if (p.type === 'boost') {
+              player.powers.boost = 5;
+              addFloatText(p.x, py - 20, '⚡ 能量加速!', '#f97316');
+              spawnBurst(p.x, py, '#f97316', 14);
+            } else if (p.type === 'shield') {
+              player.powers.shield = true;
+              addFloatText(p.x, py - 20, '🛡️ 获得护盾!', '#22c55e');
+              spawnBurst(p.x, py, '#22c55e', 14);
+            } else if (p.type === 'magnet') {
+              player.powers.magnet = 9;
+              addFloatText(p.x, py - 20, '🧲 金币磁铁!', '#ec4899');
+              spawnBurst(p.x, py, '#ec4899', 14);
+            }
+          }
+          if (p.collected || p.x < -80) powerups.splice(i, 1);
+        }
+
+        updateScenery(state.speed, dt);
+        updateParticles(dt);
+        updateHUD();
+      }
+
+      function updateScenery(spd, dt) {
+        clouds.forEach(c => {
+          c.x -= (c.speed + spd * 0.04) * dt;
+          if (c.x < -140) { c.x = W + 120; c.y = 35 + Math.random() * (H * 0.26); }
+        });
+        for (let i = props.length - 1; i >= 0; i--) {
+          props[i].x -= spd * 0.58 * dt;
+          if (props[i].x < -160) {
+            props.splice(i, 1);
+            spawnProp(W + 100 + Math.random() * 140);
+          }
+        }
+        if (state.themeKey === 'snow' || state.themeKey === 'storm') {
+          snowflakes.forEach(s => {
+            s.x += (s.vx - spd * (state.themeKey === 'storm' ? 0.45 : 0.15)) * dt;
+            s.y += s.vy * (state.themeKey === 'storm' ? 1.8 : 1) * dt;
+            if (s.y > H) { s.y = -8; s.x = Math.random() * W; }
+            if (s.x < -10) s.x = W + 10;
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 320 * dt; pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 48 * dt; ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      /* =========================================================
+       * 12. Cartoon Rendering Engine (Terrain + Biomes + Hero)
+       * ========================================================= */
+      function draw() {
+        ctx.save();
+        if (state.shakeTimer > 0) {
+          const mag = state.shakeTimer * 20;
+          ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+        }
+
+        const theme = getCurrentTheme();
+
+        // 1. Sky
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, baseRoadY);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(1, theme.skyBottom);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Sun / Moon
+        const sunX = W * 0.82;
+        const sunY = H * 0.17;
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath(); ctx.arc(sunX, sunY, 56 + Math.sin(state.time * 2) * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = theme.sunColor;
+        ctx.beginPath(); ctx.arc(sunX, sunY, 36, 0, Math.PI * 2); ctx.fill();
+
+        // 3. Clouds
+        clouds.forEach(drawCloud);
+
+        // 4. Parallax Hills / Skyline
+        drawParallaxLayer(theme.farHill, 0.12, baseRoadY - 72, 58, 0.0028, theme.id === 'city');
+        drawParallaxLayer(theme.midHill, 0.26, baseRoadY - 36, 40, 0.0045, false);
+
+        // 5. Midground Roadside Props
+        props.forEach(p => drawProp(p));
+
+        // 6. Undulating Terrain Road & Shoulder
+        drawRoadSurface(theme);
+
+        // 7. Finish Line Arch (when near goal in level mode)
+        if (state.playType === 'level' && state.activeLevel) {
+          const remMeters = state.activeLevel.targetDistance - state.distance;
+          const archX = player.x + remMeters * 26;
+          if (archX < W + 120 && archX > -120) {
+            drawFinishArch(archX);
+          }
+        }
+
+        // 8. Coins, Powerups, Obstacles
+        coins.forEach(drawCoin);
+        powerups.forEach(drawPowerup);
+        obstacles.forEach(drawObstacle);
+
+        // 9. Pelican Cyclist
+        drawPelicanCyclist();
+
+        // 10. Weather (Snow / Storm Wind)
+        if (state.themeKey === 'snow') {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          snowflakes.forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); });
+        } else if (state.themeKey === 'storm') {
+          ctx.strokeStyle = 'rgba(224,231,255,0.45)';
+          ctx.lineWidth = 2;
+          snowflakes.forEach(s => {
+            ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - 16, s.y + 10); ctx.stroke();
+          });
+        }
+
+        // 11. Particles & Floating Text
+        particles.forEach(pt => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        floatingTexts.forEach(ft => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.font = '800 15px "Inter", "PingFang SC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        });
+
+        // Incoming Cyclist Warning
+        obstacles.forEach(ob => {
+          if (ob.warning && ob.x > W - 10) {
+            const wy = getRoadYAt(W - 34) - 46;
+            ctx.save();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(W - 34, wy, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', W - 34, wy + 6);
+            ctx.restore();
+          }
+        });
+
+        ctx.restore();
+      }
+
+      function drawRoadSurface(theme) {
+        const step = 24;
+        // Upper shoulder
+        ctx.fillStyle = theme.groundTop;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + step; x += step) ctx.lineTo(x, getRoadYAt(x) - 18);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Road edge
+        ctx.fillStyle = theme.roadEdge;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + step; x += step) ctx.lineTo(x, getRoadYAt(x) - 5);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Asphalt surface
+        ctx.fillStyle = theme.roadColor;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + step; x += step) ctx.lineTo(x, getRoadYAt(x) + 3);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lane dashes following slope
+        ctx.fillStyle = theme.lineColor;
+        const period = 92;
+        const offset = state.worldScroll % period;
+        for (let x = -offset; x < W + period; x += period) {
+          const ry = getRoadYAt(x + 24);
+          const ang = Math.atan(getRoadSlopeAt(x + 24));
+          ctx.save();
+          ctx.translate(x + 24, ry + 30);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.roundRect(-24, -3.5, 48, 7, 4);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Foreground grass strip
+        ctx.fillStyle = theme.groundTop;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W + step; x += step) ctx.lineTo(x, getRoadYAt(x) + 64);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawFinishArch(x) {
+        const ry = getRoadYAt(x);
+        ctx.save();
+        ctx.translate(x, ry);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-6, -130, 12, 130);
+        ctx.fillStyle = '#ff7b3b';
+        ctx.beginPath(); ctx.roundRect(-42, -148, 84, 30, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 14px "Inter", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏁 终点线', 0, -128);
+        ctx.restore();
+      }
+
+      function drawCloud(c) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.scale, c.scale);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.arc(24, -8, 28, 0, Math.PI * 2);
+        ctx.arc(52, 0, 22, 0, Math.PI * 2);
+        ctx.arc(26, 8, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawParallaxLayer(color, factor, baseY, amp, freq, isCity) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        const scroll = state.worldScroll * factor;
+        if (isCity) {
+          const bw = 64;
+          const startIdx = Math.floor(scroll / bw);
+          const offX = -(scroll % bw);
+          for (let i = 0; i <= Math.ceil(W / bw) + 2; i++) {
+            const idx = startIdx + i;
+            const h = 45 + ((idx * 37) % 85);
+            ctx.rect(offX + i * bw, baseRoadY - h - 18, bw - 6, h + 140);
+          }
+          ctx.fill();
+          return;
+        }
+        for (let x = 0; x <= W + 24; x += 24) {
+          const y = baseY - Math.sin((x + scroll) * freq) * amp - Math.cos((x + scroll) * freq * 0.5) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawProp(p) {
+        const ry = getRoadYAt(p.x);
+        ctx.save();
+        ctx.translate(p.x, ry - 12);
+        ctx.scale(p.scale, p.scale);
+        switch (p.kind) {
+          case 'tree':
+            ctx.fillStyle = '#8d5524'; ctx.fillRect(-6, -34, 12, 34);
+            ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(0, -48, 26, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.arc(14, -40, 18, 0, Math.PI * 2); ctx.fill();
+            break;
+          case 'pine':
+          case 'snowpine':
+            ctx.fillStyle = '#78350f'; ctx.fillRect(-5, -22, 10, 22);
+            ctx.fillStyle = p.kind === 'snowpine' ? '#0f766e' : '#15803d';
+            ctx.beginPath(); ctx.moveTo(-24, -18); ctx.lineTo(0, -68); ctx.lineTo(24, -18); ctx.closePath(); ctx.fill();
+            if (p.kind === 'snowpine') {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.moveTo(-11, -46); ctx.lineTo(0, -68); ctx.lineTo(11, -46); ctx.closePath(); ctx.fill();
+            }
+            break;
+          case 'house':
+          case 'cabin':
+          case 'chalet':
+            ctx.fillStyle = p.kind === 'cabin' ? '#b45309' : '#fef3c7'; ctx.fillRect(-26, -42, 52, 42);
+            ctx.fillStyle = p.kind === 'chalet' ? '#e2e8f0' : '#ef4444';
+            ctx.beginPath(); ctx.moveTo(-32, -42); ctx.lineTo(0, -68); ctx.lineTo(32, -42); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(-16, -30, 12, 12);
+            ctx.fillStyle = '#92400e'; ctx.fillRect(4, -24, 12, 24);
+            break;
+          case 'mailbox':
+            ctx.fillStyle = '#78350f'; ctx.fillRect(-3, -26, 6, 26);
+            ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.roundRect(-12, -38, 24, 14, 6); ctx.fill();
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(4, -46, 3, 10);
+            break;
+          case 'sign':
+            ctx.fillStyle = '#64748b'; ctx.fillRect(-2, -36, 4, 36);
+            ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(-14, -50, 28, 18, 4); ctx.fill();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-8, -43, 16, 3);
+            break;
+          case 'sheep':
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, -14, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(10, -18, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-6, -6, 3, 6); ctx.fillRect(4, -6, 3, 6);
+            break;
+          case 'palm':
+            ctx.strokeStyle = '#92400e'; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -34, 4, -66); ctx.stroke();
+            ctx.fillStyle = '#16a34a';
+            for (let a = -2; a <= 2; a++) {
+              ctx.beginPath(); ctx.ellipse(4 + a * 12, -66 + Math.abs(a) * 4, 16, 5, a * 0.35, 0, Math.PI * 2); ctx.fill();
+            }
+            break;
+          case 'umbrella':
+            ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-2, -40, 4, 40);
+            ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(0, -38, 24, Math.PI, 0); ctx.fill();
+            break;
+          case 'lighthouse':
+            ctx.fillStyle = '#f8fafc'; ctx.fillRect(-10, -68, 20, 68);
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(-10, -52, 20, 12); ctx.fillRect(-10, -26, 20, 12);
+            ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, -72, 9, 0, Math.PI * 2); ctx.fill();
+            break;
+          case 'snowman':
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(0, -14, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, -32, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath(); ctx.moveTo(6, -32); ctx.lineTo(16, -30); ctx.lineTo(6, -28); ctx.fill();
+            break;
+          case 'lamp':
+            ctx.fillStyle = '#334155'; ctx.fillRect(-2, -56, 4, 56);
+            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, -60, 7, 0, Math.PI * 2); ctx.fill();
+            break;
+          case 'banner':
+            ctx.fillStyle = '#334155'; ctx.fillRect(-2, -60, 4, 60);
+            ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.moveTo(2, -58); ctx.lineTo(30, -48); ctx.lineTo(2, -38); ctx.closePath(); ctx.fill();
+            break;
+          default:
+            ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(0, -16, 14, Math.PI, 0); ctx.fill();
+            ctx.fillStyle = '#fef3c7'; ctx.fillRect(-6, -16, 12, 16);
+        }
+        ctx.restore();
+      }
+
+      function drawCoin(c) {
+        const y = getRoadYAt(c.x) + c.y + Math.sin(c.phase) * 4;
+        const scaleX = 0.65 + Math.abs(Math.cos(c.phase)) * 0.35;
+        ctx.save();
+        ctx.translate(c.x, y);
+        ctx.scale(scaleX, 1);
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d97706'; ctx.fillRect(-2, -5, 4, 10);
+        ctx.restore();
+      }
+
+      function drawPowerup(p) {
+        const y = getRoadYAt(p.x) + p.y + Math.sin(p.phase) * 8;
+        const colors = { feather: '#38bdf8', boost: '#f97316', shield: '#22c55e', magnet: '#ec4899' };
+        const icons = { feather: '🪶', boost: '⚡', shield: '🛡️', magnet: '🧲' };
+        ctx.save();
+        ctx.translate(p.x, y);
+        ctx.fillStyle = 'rgba(255,255,255,0.94)';
+        ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 3.5; ctx.strokeStyle = colors[p.type]; ctx.stroke();
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(icons[p.type], 0, 1);
+        ctx.restore();
+      }
+
+      function drawObstacle(ob) {
+        const ry = getRoadYAt(ob.x);
+        ctx.save();
+        ctx.translate(ob.x, ry);
+
+        if (ob.type === 'rock') {
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath(); ctx.moveTo(-22, 2); ctx.lineTo(-14, -26); ctx.lineTo(6, -30); ctx.lineTo(22, -10); ctx.lineTo(20, 2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath(); ctx.moveTo(-10, -24); ctx.lineTo(6, -28); ctx.lineTo(10, -14); ctx.closePath(); ctx.fill();
+        } else if (ob.type === 'crate') {
+          ctx.fillStyle = '#d97706'; ctx.fillRect(-22, -44, 44, 44);
+          ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3; ctx.strokeRect(-22, -44, 44, 44);
+          ctx.beginPath(); ctx.moveTo(-22, -44); ctx.lineTo(22, 0); ctx.moveTo(22, -44); ctx.lineTo(-22, 0); ctx.stroke();
+        } else if (ob.type === 'puddle') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+          ctx.beginPath(); ctx.ellipse(0, 4, 36, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.75)';
+          ctx.beginPath(); ctx.ellipse(-10, 2, 14, 3, 0, 0, Math.PI * 2); ctx.fill();
+        } else if (ob.type === 'barrier') {
+          ctx.fillStyle = '#475569'; ctx.fillRect(-18, -36, 6, 36); ctx.fillRect(12, -36, 6, 36);
+          ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.roundRect(-24, -42, 48, 16, 4); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(-12, -42, 8, 16); ctx.fillRect(4, -42, 8, 16);
+        } else if (ob.type === 'animal') {
+          const hop = Math.abs(Math.sin(ob.anim)) * 6;
+          ctx.translate(0, -hop);
+          ctx.fillStyle = '#a16207'; ctx.beginPath(); ctx.arc(0, -14, 15, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.ellipse(-6, -10, 12, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-11, -13, 2.2, 0, Math.PI * 2); ctx.fill();
+        } else if (ob.type === 'pedestrian') {
+          const walk = Math.sin(ob.anim * 1.4) * 5;
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(-4 + walk, 0); ctx.moveTo(0, -18); ctx.lineTo(4 - walk, 0); ctx.stroke();
+          ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.roundRect(-9, -40, 18, 22, 6); ctx.fill();
+          ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, -48, 8, 0, Math.PI * 2); ctx.fill();
+        } else if (ob.type === 'cyclist') {
+          const wSpin = -ob.anim * 1.4;
+          drawWheel(-18, -14, 13, wSpin);
+          drawWheel(18, -14, 13, wSpin);
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.moveTo(-18, -14); ctx.lineTo(-2, -30); ctx.lineTo(18, -14); ctx.lineTo(-18, -14); ctx.stroke();
+          ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.roundRect(-8, -46, 16, 18, 6); ctx.fill();
+          ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(-4, -52, 8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawWheel(x, y, r, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.6;
+        for (let i = 0; i < 6; i++) {
+          const a = angle + (i * Math.PI) / 3;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * (r - 2), Math.sin(a) * (r - 2)); ctx.stroke();
+        }
+        ctx.fillStyle = '#ff7b3b'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPelicanCyclist() {
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 14) % 2 === 0) return;
+        const pRoadY = getRoadYAt(player.x);
+        const bob = player.y === 0 ? Math.sin(player.pedalPhase * 2) * 2.5 : 0;
+        const px = player.x;
+        const py = pRoadY + player.y;
+
+        ctx.save();
+        // Ground shadow
+        const shadowScale = Math.max(0.35, 1 + player.y / 220);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath(); ctx.ellipse(px, pRoadY + 6, 36 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.translate(px, py);
+        ctx.rotate(player.tilt);
+        ctx.scale(2 - player.squash, player.squash);
+
+        if (player.powers.shield) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, -38, 52 + Math.sin(state.time * 6) * 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+
+        if (player.powers.magnet > 0) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(236, 72, 153, 0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+          ctx.beginPath(); ctx.arc(0, -36, 62 + Math.sin(state.time * 8) * 4, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Bicycle with custom unlocked skin color!
+        const wheelR = 16;
+        drawWheel(-24, -wheelR, wheelR, player.pedalPhase * 1.4);
+        drawWheel(24, -wheelR, wheelR, player.pedalPhase * 1.4);
+
+        ctx.strokeStyle = save.bikeColor || '#0ea5e9';
+        ctx.lineWidth = 4.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-24, -wheelR); ctx.lineTo(-4, -18); ctx.lineTo(14, -36); ctx.lineTo(-10, -36); ctx.closePath();
+        ctx.moveTo(-4, -18); ctx.lineTo(-10, -36);
+        ctx.moveTo(24, -wheelR); ctx.lineTo(14, -44);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(14, -44); ctx.lineTo(22, -46); ctx.stroke();
+        ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(-18, -41, 15, 5, 3); ctx.fill();
+
+        const pedX1 = -4 + Math.cos(player.pedalPhase) * 9;
+        const pedY1 = -18 + Math.sin(player.pedalPhase) * 9;
+        const pedX2 = -4 + Math.cos(player.pedalPhase + Math.PI) * 9;
+        const pedY2 = -18 + Math.sin(player.pedalPhase + Math.PI) * 9;
+
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-8, -36 + bob); ctx.lineTo(pedX2, pedY2); ctx.stroke();
+
+        ctx.save();
+        ctx.translate(0, bob);
+
+        // Scarf
+        ctx.fillStyle = save.scarfColor;
+        ctx.beginPath();
+        ctx.moveTo(-4, -56);
+        const w1 = Math.sin(player.scarfWave) * 5;
+        const w2 = Math.cos(player.scarfWave * 1.1) * 7;
+        ctx.quadraticCurveTo(-22, -58 + w1, -40, -52 + w2);
+        ctx.lineTo(-38, -44 + w2);
+        ctx.quadraticCurveTo(-20, -49 + w1, -4, -48);
+        ctx.closePath(); ctx.fill();
+
+        // Body & Tail
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(-6, -46, 19, 16, -0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#f1f5f9';
+        ctx.beginPath(); ctx.moveTo(-24, -48); ctx.lineTo(-34, -54); ctx.lineTo(-30, -42); ctx.closePath(); ctx.fill();
+
+        // Head
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(4, -66, 13, 0, Math.PI * 2); ctx.fill();
+
+        // Beak & Pouch
+        const beakOpen = (player.celebrateTimer > 0 || player.hurtTimer > 0) ? 0.18 : 0;
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath(); ctx.moveTo(12, -64); ctx.quadraticCurveTo(28, -50, 42, -62 + beakOpen * 20); ctx.lineTo(13, -60); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.moveTo(12, -70); ctx.lineTo(44, -64 - beakOpen * 16); ctx.quadraticCurveTo(46, -61 - beakOpen * 16, 42, -61 - beakOpen * 16); ctx.lineTo(12, -63); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.45)'; ctx.beginPath(); ctx.arc(8, -62, 3.5, 0, Math.PI * 2); ctx.fill();
+
+        if (save.sunglasses) {
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(4, -72, 11, 6, 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(6, -71, 4, 2);
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-2, -70); ctx.lineTo(5, -70); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#0f172a';
+          if (player.isBlinking) ctx.fillRect(6, -68, 5, 1.8);
+          else {
+            ctx.beginPath(); ctx.arc(8, -68, 2.8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(9, -69, 1, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Helmet (special crown emblem if golden helmet selected)
+        ctx.fillStyle = save.helmetColor;
+        ctx.beginPath(); ctx.arc(3, -71, 13.5, Math.PI * 1.05, Math.PI * 2.02); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.roundRect(-2, -81, 10, 3.5, 2); ctx.fill();
+        if (save.helmetColor === '#f59e0b') {
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.moveTo(-2, -84); ctx.lineTo(0, -92); ctx.lineTo(4, -86); ctx.lineTo(8, -92); ctx.lineTo(10, -84); ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -71); ctx.lineTo(3, -59); ctx.stroke();
+
+        // Wing
+        const wingFlap = (player.y < -5 || player.celebrateTimer > 0) ? Math.sin(state.time * 18) * 10 - 10 : 0;
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-4, -48); ctx.quadraticCurveTo(8, -52 + wingFlap, 19, -46 + wingFlap * 0.4); ctx.quadraticCurveTo(8, -40 + wingFlap * 0.3, -6, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.restore();
+
+        // Front leg
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.moveTo(-4, -36 + bob); ctx.lineTo(pedX1, pedY1); ctx.stroke();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.ellipse(pedX1 + 3, pedY1 + 1, 5.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+
+        if (player.hurtTimer > 0) {
+          for (let i = 0; i < 3; i++) {
+            const a = state.time * 10 + (i * Math.PI * 2) / 3;
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(4 + Math.cos(a) * 16, -90 + Math.sin(a) * 5, 3.2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      /* =========================================================
+       * 13. Controls & Event Bindings
+       * ========================================================= */
+      window.addEventListener('keydown', (e) => {
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+        if (e.code === 'Space' || e.code === 'KeyW') {
+          if (!keys.jump && state.mode === 'playing') doJump();
+          keys.jump = true;
+        }
+        if (e.code === 'ArrowUp') keys.up = true;
+        if (e.code === 'ArrowDown') keys.down = true;
+        if (e.code === 'ArrowLeft') keys.left = true;
+        if (e.code === 'ArrowRight') keys.right = true;
+
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          if (state.mode === 'playing') pauseGame();
+          else if (state.mode === 'paused') resumeGame();
+        }
+        if (e.code === 'KeyR') {
+          if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'gameover' || state.mode === 'victory') {
+            restartCurrent();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'KeyW') keys.jump = false;
+        if (e.code === 'ArrowUp') keys.up = false;
+        if (e.code === 'ArrowDown') keys.down = false;
+        if (e.code === 'ArrowLeft') keys.left = false;
+        if (e.code === 'ArrowRight') keys.right = false;
+      });
+
+      function bindHoldButton(el, keyName) {
+        const down = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('pressed'); };
+        const up = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('pressed'); };
+        el.addEventListener('pointerdown', down);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointerleave', up);
+        el.addEventListener('pointercancel', up);
+      }
+
+      bindHoldButton(document.getElementById('touch-accel'), 'up');
+      bindHoldButton(document.getElementById('touch-brake'), 'down');
+      const touchJumpBtn = document.getElementById('touch-jump');
+      touchJumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); touchJumpBtn.classList.add('pressed'); doJump(); });
+      touchJumpBtn.addEventListener('pointerup', () => touchJumpBtn.classList.remove('pressed'));
+      touchJumpBtn.addEventListener('pointercancel', () => touchJumpBtn.classList.remove('pressed'));
+
+      canvas.addEventListener('pointerdown', () => { if (state.mode === 'playing') doJump(); });
+
+      // Start & Map navigation
+      document.getElementById('btn-open-map').addEventListener('click', openLevelMap);
+      document.getElementById('btn-continue-level').addEventListener('click', () => {
+        const nextId = Math.min(9, save.selectedLevelId || getHighestUnlockedLevel());
+        startLevel(isLevelUnlocked(nextId) ? nextId : 1);
+      });
+      document.getElementById('btn-start').addEventListener('click', startEndlessGame);
+      document.getElementById('btn-map-back').addEventListener('click', returnHome);
+      document.getElementById('btn-map-quick-play').addEventListener('click', () => startLevel(getHighestUnlockedLevel()));
+
+      document.querySelectorAll('#diff-tabs .diff-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const diff = tab.dataset.diff;
+          if (!isDifficultyUnlocked(diff)) {
+            showBanner('🔒 完成上一难度全部 3 个关卡即可解锁！');
+          }
+          save.selectedDifficulty = diff;
+          writeSave(save);
+          renderLevelMap();
+        });
+      });
+
+      // Pause / Victory / Game Over buttons
+      document.getElementById('btn-hud-pause').addEventListener('click', pauseGame);
+      document.getElementById('btn-resume').addEventListener('click', resumeGame);
+      document.getElementById('btn-pause-restart').addEventListener('click', restartCurrent);
+      document.getElementById('btn-pause-map').addEventListener('click', openLevelMap);
+      document.getElementById('btn-pause-home').addEventListener('click', returnHome);
+
+      document.getElementById('btn-lc-next').addEventListener('click', () => {
+        if (state.activeLevel && state.activeLevel.id < 9) startLevel(state.activeLevel.id + 1);
+      });
+      document.getElementById('btn-lc-replay').addEventListener('click', restartCurrent);
+      document.getElementById('btn-lc-map').addEventListener('click', openLevelMap);
+
+      document.getElementById('btn-restart').addEventListener('click', restartCurrent);
+      document.getElementById('btn-go-map').addEventListener('click', openLevelMap);
+      document.getElementById('btn-go-home').addEventListener('click', returnHome);
+
+      function toggleMasterAudio() {
+        sound.ensureContext();
+        const currentlyOn = save.sfx || save.bgm;
+        save.sfx = !currentlyOn;
+        save.bgm = !currentlyOn;
+        writeSave(save);
+        refreshAudioButtons();
+        if (save.bgm && state.mode === 'playing') {
+          sound.startBGM(state.activeLevel ? state.activeLevel.bgmTempo : 260);
+        } else {
+          sound.stopBGM();
+        }
+      }
+
+      document.getElementById('btn-hud-sound').addEventListener('click', toggleMasterAudio);
+      document.getElementById('btn-start-sound').addEventListener('click', toggleMasterAudio);
+
+      function openSettings() {
+        state.prevModeBeforeSettings = state.mode;
+        hideAllOverlays();
+        elSettingsOverlay.classList.remove('hidden');
+        refreshAudioButtons();
+      }
+
+      document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-pause-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-close-settings').addEventListener('click', () => {
+        elSettingsOverlay.classList.add('hidden');
+        if (state.prevModeBeforeSettings === 'paused') elPauseOverlay.classList.remove('hidden');
+        else elStartOverlay.classList.remove('hidden');
+      });
+
+      document.getElementById('toggle-sfx').addEventListener('click', () => {
+        sound.ensureContext();
+        save.sfx = !save.sfx;
+        writeSave(save);
+        refreshAudioButtons();
+        if (save.sfx) sound.playCoin();
+      });
+
+      document.getElementById('toggle-bgm').addEventListener('click', () => {
+        sound.ensureContext();
+        save.bgm = !save.bgm;
+        writeSave(save);
+        refreshAudioButtons();
+      });
+
+      document.getElementById('toggle-glasses').addEventListener('click', () => {
+        save.sunglasses = !save.sunglasses;
+        writeSave(save);
+        refreshAudioButtons();
+      });
+
+      document.getElementById('toggle-touch').addEventListener('click', () => {
+        save.showTouch = !save.showTouch;
+        writeSave(save);
+        refreshAudioButtons();
+      });
+
+      document.querySelectorAll('#helmet-swatches .swatch').forEach(sw => {
+        sw.addEventListener('click', () => {
+          const req = Number(sw.dataset.unlockStars || 0);
+          if (getTotalStars() < req) {
+            showBanner(`🔒 需累计获得 ${req}★ 解锁该头盔！`);
+            return;
+          }
+          save.helmetColor = sw.dataset.color;
+          writeSave(save);
+          refreshAudioButtons();
+        });
+      });
+
+      document.querySelectorAll('#scarf-swatches .swatch').forEach(sw => {
+        sw.addEventListener('click', () => {
+          save.scarfColor = sw.dataset.color;
+          writeSave(save);
+          refreshAudioButtons();
+        });
+      });
+
+      document.querySelectorAll('#bike-swatches .swatch').forEach(sw => {
+        sw.addEventListener('click', () => {
+          const req = Number(sw.dataset.unlockStars || 0);
+          if (getTotalStars() < req) {
+            showBanner(`🔒 需累计获得 ${req}★ 解锁该自行车涂装！`);
+            return;
+          }
+          save.bikeColor = sw.dataset.color;
+          writeSave(save);
+          refreshAudioButtons();
+        });
+      });
+
+      // Reset Progress Two-step Confirmation
+      function openResetConfirm(from) {
+        state.prevScreenBeforeReset = from;
+        hideAllOverlays();
+        elResetOverlay.classList.remove('hidden');
+      }
+
+      document.getElementById('btn-map-reset').addEventListener('click', () => openResetConfirm('map'));
+      document.getElementById('btn-settings-reset').addEventListener('click', () => openResetConfirm('settings'));
+      document.getElementById('btn-reset-cancel').addEventListener('click', () => {
+        elResetOverlay.classList.add('hidden');
+        if (state.prevScreenBeforeReset === 'map') elMapOverlay.classList.remove('hidden');
+        else elSettingsOverlay.classList.remove('hidden');
+      });
+
+      document.getElementById('btn-reset-confirm').addEventListener('click', () => {
+        save = structuredCloneSafe(defaultSave);
+        writeSave(save);
+        refreshRecordsUI();
+        refreshAudioButtons();
+        elResetOverlay.classList.add('hidden');
+        renderLevelMap();
+        elMapOverlay.classList.remove('hidden');
+        showBanner('🗑️ 游戏进度已重置，从第 1 关重新出发！');
+      });
+
+      /* =========================================================
+       * 14. Main Loop & Initialization
+       * ========================================================= */
+      let rafId = null;
+      let lastTs = 0;
+
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        update(dt);
+        draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+
+      window.onload = () => {
+        resizeCanvas();
+        initScenery();
+        refreshRecordsUI();
+        refreshAudioButtons();
+        if (rafId) cancelAnimationFrame(rafId);
+        lastTs = 0;
+        rafId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>

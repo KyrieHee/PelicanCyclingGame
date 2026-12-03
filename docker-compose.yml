@@ -1,0 +1,7 @@
+services:
+  pelican-cycling:
+    build: .
+    container_name: pelican-cycling-v2
+    ports:
+      - "8080:80"
+    restart: unless-stopped
